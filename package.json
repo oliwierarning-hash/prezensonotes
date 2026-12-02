@@ -1,7 +1,7 @@
 {
   "name": "prezensonotes",
   "description": "Meeting notes for Windows: records your mic and system audio, transcribes with Groq and writes notes with Gemini.",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "engines": { "node": ">=22" },
   "version": "0.1.0",
   "private": true,

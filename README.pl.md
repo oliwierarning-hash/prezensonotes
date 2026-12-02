@@ -110,4 +110,4 @@ Przyciski **PL | EN** na dole paska bocznego (albo Ustawienia) przełączają j�
 
 ## Licencja
 
-Licencja nie została jeszcze wybrana, więc wszystkie prawa są zastrzeżone przez autora.
+[MIT](LICENSE): możesz używać, kopiować, zmieniać i udostępniać ten kod, także komercyjnie, pod warunkiem zachowania informacji o prawach autorskich i treści licencji. Kod jest udostępniany bez żadnej gwarancji.

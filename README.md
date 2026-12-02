@@ -184,4 +184,4 @@ To add an interface language, add a dictionary to [`src/shared/i18n.ts`](src/sha
 
 ## License
 
-No license has been chosen yet, so all rights are reserved by the author. You're welcome to read the code; ask before reusing it.
+[MIT](LICENSE): you may use, copy, change and share this code, including commercially, as long as you keep the copyright notice and license text. It comes with no warranty.
