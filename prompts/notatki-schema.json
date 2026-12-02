@@ -1,0 +1,68 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["podsumowanie", "tematy", "decyzje", "kwestie_otwarte", "niejasnosci", "action_plan"],
+  "properties": {
+    "podsumowanie": { "type": "string" },
+    "tematy": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["tytul", "podpunkty"],
+        "properties": {
+          "tytul": { "type": "string" },
+          "podpunkty": { "type": "array", "items": { "$ref": "#/$defs/punkt" } }
+        }
+      }
+    },
+    "decyzje": { "type": "array", "items": { "$ref": "#/$defs/punkt" } },
+    "kwestie_otwarte": { "type": "array", "items": { "$ref": "#/$defs/punkt" } },
+    "niejasnosci": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["czas", "cytat", "problem", "zrodla"],
+        "properties": {
+          "czas": { "type": "string" },
+          "cytat": { "type": "string" },
+          "problem": { "type": "string" },
+          "zrodla": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "action_plan": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["zadanie", "wlasciciel", "termin_cytat", "termin_data", "pewnosc", "pochodzenie", "zrodla", "cytat"],
+        "properties": {
+          "zadanie": { "type": "string" },
+          "wlasciciel": { "type": ["string", "null"] },
+          "termin_cytat": { "type": ["string", "null"] },
+          "termin_data": { "type": ["string", "null"], "description": "RRRR-MM-DD lub null" },
+          "pewnosc": { "type": "string", "enum": ["pewne", "do_weryfikacji"] },
+          "pochodzenie": { "type": "string", "enum": ["transkrypcja", "notatki"] },
+          "zrodla": { "type": "array", "items": { "type": "string" } },
+          "cytat": { "type": "string" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "punkt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tresc", "pewnosc", "pochodzenie", "zrodla", "cytat"],
+      "properties": {
+        "tresc": { "type": "string" },
+        "pewnosc": { "type": "string", "enum": ["pewne", "do_weryfikacji"] },
+        "pochodzenie": { "type": "string", "enum": ["transkrypcja", "notatki"] },
+        "zrodla": { "type": "array", "items": { "type": "string" } },
+        "cytat": { "type": "string" }
+      }
+    }
+  }
+}

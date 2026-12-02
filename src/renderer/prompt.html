@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'" />
+    <title>Wykryto spotkanie</title>
+  </head>
+  <body>
+    <div class="card" role="alertdialog" aria-labelledby="title">
+      <strong id="title">Wygląda na spotkanie. Nagrywać?</strong>
+      <span id="app"></span>
+      <span class="consent" id="consent">Najpierw uzyskaj zgodę uczestników.</span>
+      <div>
+        <button id="yes" class="primary">Nagrywaj</button>
+        <button id="no">Nie teraz</button>
+      </div>
+    </div>
+    <script type="module" src="./prompt.ts"></script>
+  </body>
+</html>

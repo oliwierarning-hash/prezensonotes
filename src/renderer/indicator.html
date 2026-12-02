@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'" />
+    <title>Nagrywanie</title>
+  </head>
+  <body>
+    <div class="pill" id="pill">
+      <button id="open" title="Wróć do notatki">
+        <span class="bars" id="bars"><i></i><i></i><i></i><i></i></span>
+        <span id="warn" hidden>!</span>
+      </button>
+      <div class="handle" title="Przeciągnij">⠿</div>
+    </div>
+    <script type="module" src="./indicator.ts"></script>
+  </body>
+</html>

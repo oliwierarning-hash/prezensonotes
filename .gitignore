@@ -1,0 +1,24 @@
+# Dependencies and build output
+node_modules/
+dist/
+*.log
+
+# Secrets and personal data: never commit these
+.env
+.env.*
+*.pem
+*.key
+settings.json
+*.db
+*.db-*
+*.sqlite
+pending-audio/
+*.wav
+
+# Local tooling and private notes
+.claude/
+.vscode/
+.idea/
+PLAN.md
+*.local.*
+Thumbs.db

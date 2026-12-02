@@ -1,0 +1,12 @@
+html, body { margin: 0; background: transparent; overflow: hidden; user-select: none; }
+.pill {
+  width: 52px; margin: 6px; padding: 8px 0 4px; display: flex; flex-direction: column; align-items: center;
+  background: #17302b; border: 2px solid #17302b; border-radius: 26px; font: 14px 'Work Sans', 'Segoe UI', sans-serif;
+}
+.pill.warning { border-color: #e8913a; }
+#open { all: unset; cursor: pointer; width: 40px; height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+#open:focus-visible { outline: 2px solid #5fc28f; border-radius: 8px; }
+.bars { display: flex; gap: 3px; align-items: center; height: 26px; }
+.bars i { width: 4px; height: 4px; border-radius: 2px; background: #5fc28f; }
+#warn { color: #e8913a; font-weight: 700; }
+.handle { -webkit-app-region: drag; cursor: grab; width: 100%; text-align: center; color: #a9bdb4; padding: 4px 0; }
