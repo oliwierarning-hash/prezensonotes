@@ -141,7 +141,7 @@ function setup(transcribe, apiKey = 'k') {
   db.addChunk({ meetingId: meeting.id, source: 'oni', startMs: 10000, endMs: 15000, path })
   const queue = new TranscriptionQueue({
     db, transcribe, minIntervalMs: 0, onSegments: () => {}, onStatus: () => {},
-    config: () => ({ apiKey, model: 'm', language: 'pl', vocabulary: '' }),
+    config: () => ({ provider: 'groq', apiKey, model: 'm', language: 'pl', vocabulary: '' }),
   })
   const close = () => {
     queue.stop()
@@ -359,7 +359,7 @@ test('every new meeting starts in Polish and a change stays with that meeting', 
   const queue = new TranscriptionQueue({
     db: t.db, minIntervalMs: 0, onSegments: () => {}, onStatus: () => {},
     transcribe: async ({ language }) => (asked.push(language), []),
-    config: (id) => ({ apiKey: 'k', model: 'm', vocabulary: '', language: t.db.getMeeting(id).spokenLang }),
+    config: (id) => ({ provider: 'groq', apiKey: 'k', model: 'm', vocabulary: '', language: t.db.getMeeting(id).spokenLang }),
   })
   queue.kick()
   await settle()

@@ -1,0 +1,26 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["operacje", "niejasne"],
+  "properties": {
+    "operacje": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["rodzaj", "cel", "pola", "tekst", "wlasciciel", "termin_slowa", "termin_data", "wykonane"],
+        "properties": {
+          "rodzaj": { "type": "string", "enum": ["zmien", "usun", "dodaj"] },
+          "cel": { "type": "string", "description": "id elementu albo sekcja dla nowego elementu" },
+          "pola": { "type": "array", "items": { "type": "string", "enum": ["tekst", "wlasciciel", "termin", "wykonane"] } },
+          "tekst": { "type": ["string", "null"] },
+          "wlasciciel": { "type": ["string", "null"] },
+          "termin_slowa": { "type": ["string", "null"] },
+          "termin_data": { "type": ["string", "null"], "description": "RRRR-MM-DD lub null" },
+          "wykonane": { "type": ["boolean", "null"] }
+        }
+      }
+    },
+    "niejasne": { "type": ["string", "null"] }
+  }
+}

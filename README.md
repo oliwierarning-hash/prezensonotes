@@ -98,6 +98,12 @@ The defaults are `whisper-large-v3` (Groq) and `gemini-3.8-flash` (Gemini). You 
 
 Both providers have free tiers with rate limits; heavier use is billed by the provider on your account. Check each provider's current pricing, data-retention and data-usage terms before recording real meetings. Free tiers can come with different data terms than paid ones.
 
+### Other services and comparing them
+
+In **Settings** you can also choose **DeepInfra** (transcription and notes, one key) or **Qwen** from Alibaba (notes; key and address from the Model Studio console). You only need keys for the services you choose.
+
+`npm run porownaj` tries every service that has a saved key on an invented conversation (`proba/rozmowa.json`) and saves a report in `porownanie`. For your own recording: `npm run porownaj -- "C:\path\recording.mp3"`. That recording goes to **every** service with a saved key, and the report contains the full conversation.
+
 ## Using it on another PC or for another person
 
 Everything personal lives **per Windows user**, outside the project folder:
@@ -128,16 +134,20 @@ System audio ("Them") ─┘                     (queue, retries)               
 1. **Capture.** The microphone and the Windows output device (loopback) are recorded as two separate streams, cut into short chunks at pauses in speech.
 2. **Queue.** Each chunk is saved to disk first, then sent to Groq. If there's no key or no internet, chunks wait and are sent later, so a meeting is never lost. A chunk's audio file is deleted once its text is saved.
 3. **Echo.** Without headphones, your mic hears the other side. The app compares "Me" and "Them" text from the same moment: clear copies are hidden and left out of notes, unsure ones are marked. You can always restore a fragment with **these are my words**.
-4. **Notes.** When you click **Enhance notes**, the transcript and your own typed notes go to Gemini with a strict JSON schema and a template (General, 1:1, Client meeting, Voice note).
+4. **Notes.** When you click **Create note**, the transcript and your own typed notes go to Gemini with a strict JSON schema and a template (General, 1:1, Client meeting, Voice note).
 5. **Checks.** The app verifies the answer: cited fragments must exist, quotes must appear word for word in the transcript or your notes, deadlines must be backed by what was said, and dates must be valid. Anything that fails is shown as **to verify** with the reason.
 6. **Meeting detection.** Every few seconds the app reads which apps Windows reports as using the microphone (Zoom, Teams, Webex, browsers). When a call starts it asks whether to record. It never records without your click, and it stops when the call app has released the mic for a minute.
 
 The prompts are in [`prompts/`](prompts/). The verification logic is in [`src/core/verify.ts`](src/core/verify.ts).
 
+## Clients and sending notes to GitHub
+
+Enter the client in a note and the app numbers your conversations with each person (you can correct the number). **Send to Prezenso** saves the note as JSON and Markdown on the `notatki` branch of a private GitHub repository. You need [GitHub CLI](https://cli.github.com) after `gh auth login`, the repository entered in Settings, and an existing `notatki` branch. The transcript, the recording and “My notes” are never sent, and public repositories are refused.
+
 ## Privacy and security
 
 - **No keys or personal data are in this repository.** Keys and recordings live only in `%APPDATA%` on each user's PC. [`.gitignore`](.gitignore) also excludes `.env` files, databases, `settings.json` and audio, in case one ends up in the folder.
-- **What leaves your computer:** audio chunks go to Groq; the transcript and your typed notes go to Gemini (only when you click Enhance notes or Test connections). Nothing else is sent anywhere.
+- **What leaves your computer:** audio chunks go to the chosen transcription service (Groq by default); the transcript and your typed notes go to the chosen notes service (Gemini by default), only when you click Create note or Test connections. A voice correction sends its recording to the transcription service, and the corrected text and the current note to the notes service; the recording is never written to disk. Finished notes go to your private GitHub repository only when you click **Send to Prezenso**. Nothing else is sent anywhere.
 - **API keys stay in the main process.** The window's code never sees them; it only asks the main process to make the request.
 - **Audio isn't kept.** Each chunk is deleted after its transcription is stored.
 - If you fork this project, never commit a `.env`, a `settings.json` or anything from `%APPDATA%\prezensonotes`.
@@ -145,10 +155,11 @@ The prompts are in [`prompts/`](prompts/). The verification logic is in [`src/co
 ## Everyday use
 
 - **+ New note** starts recording mic and system audio straight away. **Microphone only** is for voice notes.
-- Type your own key points while you talk. After the meeting click **Enhance notes**.
+- Type your own key points while you talk. After the meeting click **Create note**.
 - Switch **My notes / Enhanced** to compare. Click **source** next to any point to see the transcript fragment.
 - The bars button at the bottom opens the live transcript: search, show hidden echo, delete a fragment.
 - The language of a single meeting (Polish, English, German, auto) is at the bottom of its note. The language the notes are written in is **Settings → Notes language**, separate from the interface language.
+- The finished note is plain text you can always type in. Enter starts a new point or task, Backspace in an empty line removes it, and everything is saved straight away. Click a task's owner or deadline to change it. The section headings (Summary, Decisions and so on) are fixed. **Correct by voice** records a short message (“the deadline is Thursday, and delete the point about insurance”) and applies it to the note. You see what was heard, and **Undo** (or Ctrl+Z) goes back, also over several changes, until you close the app. Points you didn't mention stay untouched.
 - **Copy** / **Save to file** export the note as Markdown. **Copy transcript** copies it with speaker roles.
 - Recording stops automatically after 15 minutes of silence, when the computer sleeps, or when the call app stops using the mic.
 

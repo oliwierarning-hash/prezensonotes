@@ -1,17 +1,20 @@
 import {
   app, BrowserWindow, clipboard, desktopCapturer, dialog, ipcMain, Menu, powerMonitor, screen, session, Tray,
 } from 'electron'
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import type { RecordingState, Source, TemplateId } from '../shared/types'
 import { Db } from './db'
 import { Settings } from './settings'
+import { setUserData } from './userData'
 import { TranscriptionQueue } from './queue'
-import { transcribeWithGroq } from './groq'
-import { generateNoteWithGemini } from './gemini'
+import { askModel, generateNote, TRANSCRIBERS } from './providers'
+import { voiceEdit } from './voiceEdit'
+import { NOTES_PROVIDERS, STT_PROVIDERS } from '../shared/providers'
+import { planSend, sendToGitHub } from './prezensoSync'
 import { trayIcon } from './icon'
-import { testGemini, testGroq } from './connectionTest'
+import { testNotes, testStt } from './connectionTest'
 import { watchMeetings } from './meetingWatch'
 import { appLabel, dict, type UiLang } from '../shared/i18n'
 
@@ -19,13 +22,7 @@ const root = join(__dirname, '..', '..', '..')
 const preload = join(__dirname, 'preload.js')
 const page = (name: string) => join(root, 'dist', 'renderer', name)
 
-if (process.env.MG_USERDATA) {
-  app.setPath('userData', process.env.MG_USERDATA)
-} else {
-  // Installs from before the rename keep their notes in the old folder.
-  const legacy = join(app.getPath('appData'), 'mojagranola')
-  if (existsSync(legacy)) app.setPath('userData', legacy)
-}
+setUserData()
 
 let main: BrowserWindow | null = null
 let indicator: BrowserWindow | null = null
@@ -138,11 +135,14 @@ function start(): void {
   }
   const queue = new TranscriptionQueue({
     db,
-    transcribe: transcribeWithGroq,
+    transcribe: (request, provider) => TRANSCRIBERS[provider](request),
     config: (meetingId) => {
       const s = settings.public()
       const language = db.getMeeting(meetingId)?.spokenLang ?? s.spokenLang
-      return { apiKey: settings.key('groqKey'), model: s.sttModel, language, vocabulary: s.vocabulary }
+      return {
+        provider: s.sttProvider, apiKey: settings.key(STT_PROVIDERS[s.sttProvider].key), model: s.sttModel,
+        language, vocabulary: s.vocabulary,
+      }
     },
     onSegments: (id) => send('segments-changed', id),
     onStatus: (status) => send('queue-status', status),
@@ -179,13 +179,39 @@ function start(): void {
     if (!meeting) return false
     const answer = await dialog.showMessageBox(main!, {
       type: 'warning', buttons: [t().cancel, t().delete], defaultId: 0, cancelId: 0,
-      message: t().confirmDeleteMeeting(meeting.title), detail: t().deleteMeetingDetail,
+      message: t().confirmDeleteMeeting(meeting.title), detail: meeting.sent ? `${t().deleteMeetingDetail} ${t().deleteSentDetail}` : t().deleteMeetingDetail,
     })
     if (answer.response !== 1) return false
     for (const chunk of db.chunksOf(id)) rmSync(chunk.path, { force: true })
     db.deleteMeeting(id)
     queue.kick()
     return true
+  })
+  handle('clients:list', () => db.listClients())
+  handle('clients:update', (id: string, patch) => {
+    db.updateClient(id, patch)
+    return db.listMeetings()
+  })
+  handle('meetings:set-client', (id: string, name: string) => {
+    db.setMeetingClient(id, String(name).slice(0, 120))
+    return db.listMeetings()
+  })
+  handle('meetings:set-no', (id: string, no: number) => {
+    if (!db.setConversationNo(id, no)) throw new Error(t().badConversationNo)
+    return db.listMeetings()
+  })
+  handle('meetings:send', async (id: string) => {
+    const meeting = db.getMeeting(id)
+    if (!meeting) throw new Error(t().noSuchMeeting)
+    if (!meeting.note || !meeting.client) throw new Error(t().sendNeedsClient)
+    const repo = settings.public().prezensoRepo
+    if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new Error(t().sendNoRepo)
+    const plan = planSend(db, meeting)
+    // No names in the commit message: history is hard to clean when someone asks to be forgotten.
+    await sendToGitHub(repo, plan, `Rozmowa ${id.slice(0, 8)}`, t())
+    const at = new Date().toISOString()
+    for (const { id: sentId, path, payload } of plan.sent) db.markSent(sentId, { path, at, payload })
+    return db.listMeetings()
   })
   handle('segments:list', (id: string) => db.listSegments(id))
   handle('segments:delete', (id: number) => db.deleteSegment(id))
@@ -208,11 +234,14 @@ function start(): void {
   handle('connections:test', async () => {
     const s = settings.public()
     const files = notesFiles()
-    const [groq, gemini] = await Promise.all([
-      testGroq(settings.key('groqKey'), s.sttModel, lang),
-      testGemini(settings.key('geminiKey'), s.notesModel, files.systemPrompt, files.schema, s.notesEffort, lang),
+    const [stt, notes] = await Promise.all([
+      testStt(s.sttProvider, settings.key(STT_PROVIDERS[s.sttProvider].key), s.sttModel, lang),
+      testNotes(
+        s.notesProvider, settings.key(NOTES_PROVIDERS[s.notesProvider].key), s.notesModel, s.qwenUrl,
+        files.systemPrompt, files.schema, s.notesEffort, lang,
+      ),
     ])
-    return { groq, gemini }
+    return { stt, notes }
   })
   handle('notes:export', async (name: string, markdown: string) => {
     const safeName = String(name).replace(/[<>:"/\\|?*\x00-\x1f]/g, ' ').trim().slice(0, 80) || t().defaultFileName
@@ -227,20 +256,44 @@ function start(): void {
   handle('notes:generate', async (id: string, template: TemplateId) => {
     const meeting = db.getMeeting(id)
     if (!meeting) throw new Error(t().noSuchMeeting)
-    const apiKey = settings.key('geminiKey')
-    if (!apiKey) throw new Error(t().noGeminiKey)
+    const s = settings.public()
+    const service = NOTES_PROVIDERS[s.notesProvider]
+    const apiKey = settings.key(service.key)
+    if (!apiKey) throw new Error(t().noNotesKey(service.name))
     const segments = db.listSegments(id)
     if (!segments.length && !meeting.myNotes.trim()) {
       throw new Error(t().nothingToSummarize)
     }
-    const s = settings.public()
-    const note = await generateNoteWithGemini({
+    const note = await generateNote(s.notesProvider, {
       apiKey, model: s.notesModel, noteLang: s.noteLang, vocabulary: s.vocabulary, meeting, segments, template,
       effort: s.notesEffort, uiLang: lang,
       ...notesFiles(),
-    })
+    }, s.qwenUrl)
     db.updateMeeting(id, { note })
     return note
+  })
+  handle('notes:voice-edit', (id: string, wavs: ArrayBuffer[]) => {
+    const s = settings.public()
+    const stt = STT_PROVIDERS[s.sttProvider]
+    const notes = NOTES_PROVIDERS[s.notesProvider]
+    const sttKey = settings.key(stt.key)
+    const notesKey = settings.key(notes.key)
+    if (!sttKey) throw new Error(t().noNotesKey(stt.name))
+    if (!notesKey) throw new Error(t().noNotesKey(notes.name))
+    return voiceEdit(wavs.map((wav) => new Uint8Array(wav)), {
+      getMeeting: () => db.getMeeting(id),
+      // The meeting may have been in another language, but people correct notes in their own.
+      transcribe: (wav) => TRANSCRIBERS[s.sttProvider]({
+        wav, apiKey: sttKey, model: s.sttModel, language: lang, vocabulary: s.vocabulary,
+      }),
+      ask: (input) => askModel(s.notesProvider, {
+        apiKey: notesKey, model: s.notesModel, effort: s.notesEffort, uiLang: lang, input,
+        systemPrompt: readFileSync(join(root, 'prompts', 'poprawki-system.md'), 'utf8'),
+        schema: JSON.parse(readFileSync(join(root, 'prompts', 'poprawki-schema.json'), 'utf8')),
+      }, s.qwenUrl),
+      save: (note) => db.updateMeeting(id, { note }),
+      vocabulary: s.vocabulary, sttName: stt.name, lang, t: t(),
+    })
   })
   handle('settings:get', () => settings.public())
   handle('settings:save', (patch) => {

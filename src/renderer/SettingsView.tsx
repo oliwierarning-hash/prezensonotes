@@ -4,6 +4,13 @@ import { startCapture, type Capture } from './audio'
 import { Bars } from './Bars'
 import { useI18n } from './i18n'
 import { UI_LANGS } from '../shared/i18n'
+import { KEY_NAMES, NOTES_PROVIDERS, STT_PROVIDERS, type KeyName, type NotesProvider, type SttProvider } from '../shared/providers'
+
+const NO_KEYS: Record<KeyName, string> = { groqKey: '', geminiKey: '', deepinfraKey: '', qwenKey: '' }
+const KEY_SOURCE: Record<KeyName, string> = {
+  groqKey: 'console.groq.com', geminiKey: 'aistudio.google.com', deepinfraKey: 'deepinfra.com',
+  qwenKey: 'modelstudio.console.alibabacloud.com',
+}
 
 function AudioTest({ micDeviceId, disabled }: { micDeviceId: string; disabled: boolean }) {
   const [running, setRunning] = useState(false)
@@ -103,9 +110,9 @@ function ConnectionTest() {
         </button>
         <span className="hint">{t.checkHint}</span>
       </div>
-      {result && (['groq', 'gemini'] as const).map((name) => (
+      {result && (['stt', 'notes'] as const).map((name) => (
         <p key={name} className={result[name].ok ? 'success' : 'warnings'} role="status">
-          <b>{name === 'groq' ? 'Groq' : 'Gemini'}:</b> {result[name].ok ? '✓ ' : '✗ '}{result[name].message}
+          <b>{result[name].name}:</b> {result[name].ok ? '✓ ' : '✗ '}{result[name].message}
         </p>
       ))}
       {error && <p className="warnings">{error}</p>}
@@ -115,7 +122,7 @@ function ConnectionTest() {
 
 export function SettingsView({ recording }: { recording: boolean }) {
   const [settings, setSettings] = useState<PublicSettings | null>(null)
-  const [keys, setKeys] = useState({ groqKey: '', geminiKey: '' })
+  const [keys, setKeys] = useState(NO_KEYS)
   const [mics, setMics] = useState<MediaDeviceInfo[]>([])
   const [message, setMessage] = useState<string | null>(null)
   const { lang, t, setLang } = useI18n()
@@ -134,34 +141,33 @@ export function SettingsView({ recording }: { recording: boolean }) {
 
   const save = async (patch?: SettingsPatch) => {
     // The interface language is saved on its own as soon as it changes.
-    const { hasGroqKey, hasGeminiKey, uiLang, ...values } = settings
+    const { savedKeys, uiLang, ...values } = settings
     const full: SettingsPatch = patch ?? {
       ...values,
-      ...(keys.groqKey && { groqKey: keys.groqKey }),
-      ...(keys.geminiKey && { geminiKey: keys.geminiKey }),
+      ...Object.fromEntries(KEY_NAMES.filter((name) => keys[name]).map((name) => [name, keys[name]])),
     }
     try {
       const saved = await window.api.saveSettings(full)
-      setSettings(patch ? { ...settings, hasGroqKey: saved.hasGroqKey, hasGeminiKey: saved.hasGeminiKey } : saved)
-      if (!patch) setKeys({ groqKey: '', geminiKey: '' })
+      setSettings(patch ? { ...settings, savedKeys: saved.savedKeys } : saved)
+      if (!patch) setKeys(NO_KEYS)
       setMessage(t.saved)
     } catch (e) {
       setMessage((e as Error).message)
     }
   }
 
-  const keyField = (name: 'groqKey' | 'geminiKey', label: string, has: boolean, where: string) => (
-    <label>
-      {label}
+  const keyField = (name: KeyName) => (
+    <label key={name}>
+      {t.keyFor[name]}
       <div className="row">
         <input
           type="password"
           autoComplete="off"
           value={keys[name]}
-          placeholder={has ? t.keySaved : t.keyFrom(where)}
+          placeholder={settings.savedKeys[name] ? t.keySaved : t.keyFrom(KEY_SOURCE[name])}
           onChange={(e) => setKeys({ ...keys, [name]: e.target.value })}
         />
-        {has && <button type="button" onClick={() => void save({ [name]: '' })}>{t.removeKey}</button>}
+        {settings.savedKeys[name] && <button type="button" onClick={() => void save({ [name]: '' })}>{t.removeKey}</button>}
       </div>
     </label>
   )
@@ -190,10 +196,49 @@ export function SettingsView({ recording }: { recording: boolean }) {
 
         <fieldset>
           <legend>{t.apiKeys}</legend>
-          {keyField('groqKey', t.groqKeyLabel, settings.hasGroqKey, 'console.groq.com')}
-          {keyField('geminiKey', t.geminiKeyLabel, settings.hasGeminiKey, 'aistudio.google.com')}
+          <label>
+            {t.sttProvider}
+            <select
+              value={settings.sttProvider}
+              onChange={(e) => {
+                const sttProvider = e.target.value as SttProvider
+                set({ sttProvider, sttModel: STT_PROVIDERS[sttProvider].models[0] })
+              }}
+            >
+              {Object.entries(STT_PROVIDERS).map(([id, p]) => <option key={id} value={id}>{p.name}</option>)}
+            </select>
+          </label>
+          <label>
+            {t.notesProvider}
+            <select
+              value={settings.notesProvider}
+              onChange={(e) => {
+                const notesProvider = e.target.value as NotesProvider
+                set({ notesProvider, notesModel: NOTES_PROVIDERS[notesProvider].models[0] })
+              }}
+            >
+              {Object.entries(NOTES_PROVIDERS).map(([id, p]) => <option key={id} value={id}>{p.name}</option>)}
+            </select>
+          </label>
+          {KEY_NAMES.map(keyField)}
+          <label>
+            {t.qwenUrl}
+            <input
+              value={settings.qwenUrl} placeholder="https://….aliyuncs.com/compatible-mode/v1"
+              onChange={(e) => set({ qwenUrl: e.target.value })}
+            />
+          </label>
           <p className="hint">{t.keysHint}</p>
           <ConnectionTest />
+        </fieldset>
+
+        <fieldset>
+          <legend>{t.prezenso}</legend>
+          <label>
+            {t.prezensoRepo}
+            <input value={settings.prezensoRepo} placeholder="owner/name" onChange={(e) => set({ prezensoRepo: e.target.value })} />
+          </label>
+          <p className="hint">{t.prezensoHint}</p>
         </fieldset>
 
         <fieldset>
@@ -239,11 +284,17 @@ export function SettingsView({ recording }: { recording: boolean }) {
           </label>
           <label>
             {t.sttModel}
-            <input value={settings.sttModel} onChange={(e) => set({ sttModel: e.target.value })} />
+            <input list="stt-models" value={settings.sttModel} onChange={(e) => set({ sttModel: e.target.value })} />
+            <datalist id="stt-models">
+              {STT_PROVIDERS[settings.sttProvider].models.map((m) => <option key={m} value={m} />)}
+            </datalist>
           </label>
           <label>
             {t.notesModel}
-            <input value={settings.notesModel} onChange={(e) => set({ notesModel: e.target.value })} />
+            <input list="notes-models" value={settings.notesModel} onChange={(e) => set({ notesModel: e.target.value })} />
+            <datalist id="notes-models">
+              {NOTES_PROVIDERS[settings.notesProvider].models.map((m) => <option key={m} value={m} />)}
+            </datalist>
           </label>
           <label>
             {t.notesEffort}

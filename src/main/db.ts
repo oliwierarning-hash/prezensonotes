@@ -1,7 +1,8 @@
 import { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
-import type { Meeting, Mode, Note, Segment, Source, SpokenLang } from '../shared/types'
+import type { Client, Meeting, Mode, Note, Segment, Source, SpokenLang } from '../shared/types'
 import { markEcho } from '../core/echo'
+import { slugify } from '../core/conversation'
 
 export interface PendingChunk {
   id: number
@@ -37,6 +38,10 @@ export class Db {
         source TEXT NOT NULL, start_ms INTEGER NOT NULL, end_ms INTEGER NOT NULL,
         path TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0
       );
+      CREATE TABLE IF NOT EXISTS clients (
+        id TEXT PRIMARY KEY, name TEXT NOT NULL, slug TEXT NOT NULL UNIQUE,
+        kind TEXT NOT NULL DEFAULT 'prospect', email TEXT NOT NULL DEFAULT '', crm_id TEXT
+      );
     `)
     // Added after the first version; existing databases get the column here.
     if (!this.db.prepare('PRAGMA table_info(segments)').all().some((c: any) => c.name === 'kept')) {
@@ -45,17 +50,115 @@ export class Db {
     if (!this.db.prepare('PRAGMA table_info(meetings)').all().some((c: any) => c.name === 'spoken_lang')) {
       this.db.exec("ALTER TABLE meetings ADD COLUMN spoken_lang TEXT NOT NULL DEFAULT 'pl'")
     }
+    const columns = this.db.prepare('PRAGMA table_info(meetings)').all().map((c: any) => c.name)
+    if (!columns.includes('client_id')) this.db.exec('ALTER TABLE meetings ADD COLUMN client_id TEXT REFERENCES clients(id)')
+    if (!columns.includes('conversation_no')) this.db.exec('ALTER TABLE meetings ADD COLUMN conversation_no INTEGER')
+    if (!columns.includes('sent_json')) this.db.exec('ALTER TABLE meetings ADD COLUMN sent_json TEXT')
   }
 
-  private toMeeting(r: any): Meeting {
+  private toClient(r: any): Client {
+    return { id: r.id, name: r.name, slug: r.slug, kind: r.kind, email: r.email, crmId: r.crm_id }
+  }
+
+  listClients(): Client[] {
+    return this.db.prepare('SELECT * FROM clients').all().map((r) => this.toClient(r))
+      .sort((a, b) => a.name.localeCompare(b.name, 'pl'))
+  }
+
+  /** Finds the client by name or adds a new one. An empty name removes the client from the meeting. */
+  setMeetingClient(meetingId: string, rawName: string): void {
+    const meeting = this.getMeeting(meetingId)
+    if (!meeting) return
+    const name = rawName.replace(/\s+/g, ' ').trim()
+    const key = name.toLocaleLowerCase('pl')
+    const clients = this.listClients()
+    let client = name ? clients.find((c) => c.name.toLocaleLowerCase('pl') === key) : undefined
+    if (meeting.client && meeting.client.id === client?.id) return
+    this.transaction(() => {
+      if (name && !client) {
+        const base = slugify(name)
+        let slug = base
+        for (let i = 2; clients.some((c) => c.slug === slug); i++) slug = `${base}-${i}`
+        const id = randomUUID()
+        this.db.prepare('INSERT INTO clients (id, name, slug) VALUES (?, ?, ?)').run(id, name, slug)
+        client = { id, name, slug, kind: 'prospect', email: '', crmId: null }
+      }
+      this.db.prepare('UPDATE meetings SET client_id = NULL, conversation_no = NULL WHERE id = ?').run(meetingId)
+      if (client) {
+        const { before, after } = this.neighbours(client.id, meeting.createdAt)
+        const no = before === null && after !== null && after > 1 ? after - 1 : (before ?? 0) + 1
+        if (after !== null && after <= no) this.shiftLater(client.id, meeting.createdAt, no - after + 1)
+        this.db.prepare('UPDATE meetings SET client_id = ?, conversation_no = ? WHERE id = ?').run(client.id, no, meetingId)
+      }
+      // A mistyped name should not stay on the list.
+      if (meeting.client && !meeting.client.crmId) {
+        this.db.prepare('DELETE FROM clients WHERE id = ? AND NOT EXISTS (SELECT 1 FROM meetings WHERE client_id = clients.id)')
+          .run(meeting.client.id)
+      }
+    })
+  }
+
+  private neighbours(clientId: string, createdAt: string): { before: number | null; after: number | null } {
+    const get = (sql: string) => (this.db.prepare(sql).get(clientId, createdAt) as any).n as number | null
     return {
+      before: get('SELECT MAX(conversation_no) AS n FROM meetings WHERE client_id = ? AND created_at < ?'),
+      after: get('SELECT MIN(conversation_no) AS n FROM meetings WHERE client_id = ? AND created_at > ?'),
+    }
+  }
+
+  private shiftLater(clientId: string, createdAt: string, by: number): void {
+    this.db.prepare('UPDATE meetings SET conversation_no = conversation_no + ? WHERE client_id = ? AND created_at > ?')
+      .run(by, clientId, createdAt)
+  }
+
+  /** Corrects a number, e.g. when earlier conversations were not recorded. Later ones move with it. */
+  setConversationNo(meetingId: string, no: number): boolean {
+    const meeting = this.getMeeting(meetingId)
+    if (!meeting?.client || !Number.isInteger(no) || no < 1 || no > 9999) return false
+    if (no <= (this.neighbours(meeting.client.id, meeting.createdAt).before ?? 0)) return false
+    this.transaction(() => {
+      this.shiftLater(meeting.client!.id, meeting.createdAt, no - meeting.conversationNo!)
+      this.db.prepare('UPDATE meetings SET conversation_no = ? WHERE id = ?').run(no, meetingId)
+    })
+    return true
+  }
+
+  updateClient(id: string, patch: { kind?: Client['kind']; email?: string }): void {
+    if (patch.kind === 'client' || patch.kind === 'prospect') {
+      this.db.prepare('UPDATE clients SET kind = ? WHERE id = ?').run(patch.kind, id)
+    }
+    if (typeof patch.email === 'string') {
+      this.db.prepare('UPDATE clients SET email = ? WHERE id = ?').run(patch.email.trim().toLowerCase(), id)
+    }
+  }
+
+  markSent(meetingId: string, sent: { path: string; at: string; payload: string }): void {
+    this.db.prepare('UPDATE meetings SET sent_json = ? WHERE id = ?').run(JSON.stringify(sent), meetingId)
+  }
+
+  private transaction(run: () => void): void {
+    this.db.exec('BEGIN')
+    try {
+      run()
+      this.db.exec('COMMIT')
+    } catch (error) {
+      this.db.exec('ROLLBACK')
+      throw error
+    }
+  }
+
+  private toMeeting(r: any, clients = this.listClients()): Meeting {
+    return {
+      client: clients.find((c) => c.id === r.client_id) ?? null, conversationNo: r.conversation_no ?? null,
+      sent: r.sent_json ? JSON.parse(r.sent_json) : null,
       id: r.id, title: r.title, createdAt: r.created_at, mode: r.mode, durationMs: r.duration_ms,
       spokenLang: r.spoken_lang, myNotes: r.my_notes, note: r.note_json ? JSON.parse(r.note_json) : null,
     }
   }
 
   listMeetings(): Meeting[] {
-    return this.db.prepare('SELECT * FROM meetings ORDER BY created_at DESC').all().map((r) => this.toMeeting(r))
+    const clients = this.listClients()
+    return this.db.prepare('SELECT * FROM meetings ORDER BY created_at DESC').all().map((r) => this.toMeeting(r, clients))
   }
 
   getMeeting(id: string): Meeting | null {

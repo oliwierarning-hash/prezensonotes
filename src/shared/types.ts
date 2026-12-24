@@ -1,8 +1,21 @@
 import type { UiLang } from './i18n'
+import type { KeyName, NotesProvider, SttProvider } from './providers'
 export type Source = 'ja' | 'oni'
 export type Mode = 'spotkanie' | 'mikrofon'
 export type SpokenLang = 'auto' | 'pl' | 'de' | 'en'
 export type NoteLang = 'pl' | 'de' | 'en'
+
+export interface Client {
+  id: string
+  name: string
+  /** Folder name in the repository. Set once, never changed. */
+  slug: string
+  /** Same split as in the CRM: "prospects" before the contract, "clients" after it. */
+  kind: 'prospect' | 'client'
+  email: string
+  /** Id in the Prezenso CRM. Empty until the CRM exists. */
+  crmId: string | null
+}
 
 export interface Meeting {
   id: string
@@ -13,6 +26,11 @@ export interface Meeting {
   spokenLang: SpokenLang
   myNotes: string
   note: Note | null
+  client: Client | null
+  /** Which conversation with this client it is. */
+  conversationNo: number | null
+  /** What was last sent to Prezenso. */
+  sent: { path: string; at: string; payload: string } | null
 }
 
 export interface Segment {
@@ -28,6 +46,9 @@ export interface Segment {
   echo?: 'echo' | 'uncertain'
 }
 
+/** How the user corrected an item: by hand or by dictating. */
+export type NoteOrigin = 'reczna' | 'glosowa'
+
 export interface Point {
   tresc: string
   pewnosc: 'pewne' | 'do_weryfikacji'
@@ -35,6 +56,8 @@ export interface Point {
   zrodla: string[]
   cytat: string
   ostrzezenia?: string[]
+  /** Set when the user changed or added this item. The quote then shows only where it came from. */
+  edycja?: NoteOrigin
 }
 
 export interface Task extends Omit<Point, 'tresc'> {
@@ -59,6 +82,20 @@ export interface Note {
   kwestie_otwarte: Point[]
   niejasnosci: Unclear[]
   action_plan: Task[]
+  /** The user corrected the note after it was generated. */
+  edytowano?: boolean
+}
+
+export interface VoiceEditResult {
+  /** The corrected note, or null when nothing was changed. */
+  note: Note | null
+  /** What the transcription service heard. */
+  heard: string
+  applied: number
+  /** Operations that pointed at something that does not exist. */
+  skipped: number
+  /** What the model did not understand. */
+  unclear: string | null
 }
 
 export interface PublicSettings {
@@ -67,25 +104,31 @@ export interface PublicSettings {
   spokenLang: SpokenLang
   noteLang: NoteLang
   vocabulary: string
+  sttProvider: SttProvider
   sttModel: string
+  notesProvider: NotesProvider
   notesModel: string
+  /** Address of the Alibaba workspace, needed only for Qwen. */
+  qwenUrl: string
+  /** Private GitHub repository for sent notes, "owner/name". */
+  prezensoRepo: string
   micDeviceId: string
   detectMeetings: boolean
   notesEffort: 'low' | 'medium' | 'high'
-  hasGroqKey: boolean
-  hasGeminiKey: boolean
+  /** Which keys are saved. The keys themselves never leave the main process. */
+  savedKeys: Record<KeyName, boolean>
 }
 
 export type TemplateId = 'ogolne' | 'jeden_na_jeden' | 'klient' | 'glosowa'
 
 export interface ConnectionResult {
+  /** Name of the tested service. */
+  name: string
   ok: boolean
   message: string
 }
 
-export type SettingsPatch = Partial<
-  Omit<PublicSettings, 'hasGroqKey' | 'hasGeminiKey'> & { groqKey: string; geminiKey: string }
->
+export type SettingsPatch = Partial<Omit<PublicSettings, 'savedKeys'> & Record<KeyName, string>>
 
 /** Already translated text for the "looks like a meeting" window. */
 export interface PromptText {
@@ -121,6 +164,12 @@ export interface Api {
     patch: { title?: string; myNotes?: string; note?: Note; durationMs?: number; spokenLang?: SpokenLang },
   ): Promise<void>
   deleteMeeting(id: string): Promise<boolean>
+  listClients(): Promise<Client[]>
+  /** These return all meetings, because the numbers of other conversations can change too. */
+  setMeetingClient(meetingId: string, name: string): Promise<Meeting[]>
+  setConversationNo(meetingId: string, no: number): Promise<Meeting[]>
+  updateClient(id: string, patch: { kind?: Client['kind']; email?: string }): Promise<Meeting[]>
+  sendToPrezenso(meetingId: string): Promise<Meeting[]>
   listSegments(meetingId: string): Promise<Segment[]>
   deleteSegment(id: number): Promise<void>
   keepSegment(id: number): Promise<void>
@@ -128,9 +177,11 @@ export interface Api {
   getQueueStatus(): Promise<QueueStatus>
   retryQueue(): Promise<void>
   generateNote(meetingId: string, template: TemplateId): Promise<Note>
+  /** Changes the note as dictated. Takes the recorded fragments as WAV. */
+  voiceEditNote(meetingId: string, wavs: ArrayBuffer[]): Promise<VoiceEditResult>
   /** Returns false when the user cancels the save dialog. */
   exportMarkdown(suggestedName: string, markdown: string): Promise<boolean>
-  testConnections(): Promise<{ groq: ConnectionResult; gemini: ConnectionResult }>
+  testConnections(): Promise<{ stt: ConnectionResult; notes: ConnectionResult }>
   onStartMeeting(cb: () => void): () => void
   onCallEnded(cb: (app: string) => void): () => void
   onPrompt(cb: (text: PromptText) => void): () => void

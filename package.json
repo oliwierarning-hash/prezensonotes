@@ -1,6 +1,6 @@
 {
   "name": "prezensonotes",
-  "description": "Meeting notes for Windows: records your mic and system audio, transcribes with Groq and writes notes with Gemini.",
+  "description": "Meeting notes for Windows: records your mic and system audio, transcribes with Groq or DeepInfra and writes notes with Gemini, DeepSeek or Qwen.",
   "license": "MIT",
   "engines": { "node": ">=22" },
   "version": "0.1.0",
@@ -11,6 +11,7 @@
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.main.json --noEmit",
     "build": "tsc -p tsconfig.json && tsc -p tsconfig.main.json && vite build",
     "test": "npm run build && node --test \"tests/*.test.mjs\"",
+    "porownaj": "npm run build && electron dist/main/main/compare.js",
     "start": "npm run build && electron ."
   },
   "dependencies": {
