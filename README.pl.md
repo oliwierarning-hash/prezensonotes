@@ -93,6 +93,12 @@ Wszystko, co prywatne, jest przypisane do **użytkownika Windows** i leży poza 
 5. **Kontrola:** aplikacja sprawdza, czy wskazane fragmenty istnieją, czy cytaty i słowa o terminach padły dosłownie oraz czy daty są poprawne. To, co nie przejdzie kontroli, oznacza jako „do weryfikacji” z powodem.
 6. **Wykrywanie spotkań:** aplikacja co kilka sekund sprawdza w Windows, czy Zoom, Teams, Webex lub przeglądarka używa mikrofonu. Wtedy pyta, czy nagrywać. Bez kliknięcia nic nie nagrywa.
 
+## Poprawianie notatki
+
+- **Ręcznie:** notatka to zwykły tekst, w którym zawsze możesz pisać. Enter dodaje punkt lub zadanie, a Backspace w pustej linii ją usuwa. Właściciela i termin zadania zmieniasz, klikając je. Nagłówki sekcji (Podsumowanie, Decyzje itd.) są stałe. Zmiany zapisują się od razu.
+- **Popraw głosem:** mówisz, co zmienić, np. „Ofertę wysyłam do czwartku, a punkt o ubezpieczeniu usuń”, i klikasz **Zastosuj**. Aplikacja pokazuje, co usłyszała i ile zmian naniosła. Punkty, o których nie mówisz, zostają bez zmian. Gdy czegoś nie rozumie, pisze o tym zamiast zgadywać.
+- **Cofnij** (lub Ctrl+Z): wraca do poprzedniej wersji, także o kilka kroków. Działa do zamknięcia aplikacji.
+
 ## Klienci i wysyłka do Prezenso
 
 W notatce możesz wpisać klienta. Aplikacja numeruje rozmowy z każdą osobą osobno, a numer możesz poprawić. Przycisk **Wyślij do Prezenso** zapisuje notatkę jako JSON i Markdown na gałęzi `notatki` prywatnego repozytorium GitHub. Potrzebujesz [GitHub CLI](https://cli.github.com) po `gh auth login` i repozytorium wpisanego w Ustawieniach. Gałąź `notatki` musi już istnieć. Transkrypcja, nagranie i „Moje notatki” nie są wysyłane, a wysyłka do publicznego repozytorium jest zablokowana.
@@ -100,7 +106,7 @@ W notatce możesz wpisać klienta. Aplikacja numeruje rozmowy z każdą osobą o
 ## Prywatność
 
 - W repozytorium nie ma kluczy ani danych osobowych. `.gitignore` dodatkowo wyklucza pliki `.env`, bazy danych, `settings.json` i nagrania.
-- Fragmenty audio trafiają do wybranej usługi transkrypcji (domyślnie Groq). Transkrypcja i Twoje hasła trafiają do wybranej usługi notatek (domyślnie Gemini), tylko gdy klikniesz **Stwórz notatkę** albo **Sprawdź połączenia**.
+- Fragmenty audio trafiają do wybranej usługi transkrypcji (domyślnie Groq). Transkrypcja i Twoje hasła trafiają do wybranej usługi notatek (domyślnie Gemini), tylko gdy klikniesz **Stwórz notatkę** albo **Sprawdź połączenia**. Przy poprawce głosowej nagranie trafia do usługi transkrypcji, a jego tekst i obecna notatka do usługi notatek. Nagranie nie jest zapisywane na dysku.
 - Klucze zostają w procesie głównym aplikacji. Interfejs ich nie widzi.
 
 ## Język

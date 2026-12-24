@@ -1,8 +1,6 @@
-// Notes from services that speak the OpenAI chat format: DeepInfra and Alibaba (Qwen).
-import type { Note } from '../shared/types'
-import { assertNoteShape, verifyNote } from '../core/verify'
+// Answers from services that speak the OpenAI chat format: DeepInfra and Alibaba (Qwen).
 import { dict } from '../shared/i18n'
-import { buildInput, inlineRefs, type NotesRequest } from './gemini'
+import { inlineRefs, type ModelRequest } from './gemini'
 import { ApiError } from './groq'
 
 export interface ChatService {
@@ -14,13 +12,10 @@ export interface ChatService {
 
 const TIMEOUT_MS = 180_000
 
-export async function generateNoteWithChat(
-  service: ChatService, r: NotesRequest, fetcher: typeof fetch = fetch, retryDelayMs = 3000,
-): Promise<Note> {
+export async function askChat(
+  service: ChatService, r: ModelRequest, fetcher: typeof fetch = fetch, retryDelayMs = 3000,
+): Promise<unknown> {
   const t = dict(r.uiLang)
-  // Clear echo is neither sent to the model nor accepted as evidence.
-  const segments = r.segments.filter((s) => s.echo !== 'echo')
-  const input = buildInput(r.meeting, segments, r.noteLang, r.vocabulary, r.template)
   const schema = inlineRefs(r.schema)
   const deadline = AbortSignal.timeout(TIMEOUT_MS)
   let withThinking = !!r.effort
@@ -34,7 +29,7 @@ export async function generateNoteWithChat(
       model: r.model,
       messages: [
         { role: 'system', content: withSchema ? r.systemPrompt : `${r.systemPrompt}\n\nSchemat JSON:\n${JSON.stringify(schema)}` },
-        { role: 'user', content: input },
+        { role: 'user', content: r.input },
       ],
       response_format: withSchema
         ? { type: 'json_schema', json_schema: { name: 'notatka', strict: true, schema } }
@@ -79,11 +74,9 @@ export async function generateNoteWithChat(
   const choice = body.choices?.[0]
   if (!choice) throw new Error(t.notesEmpty(service.name))
   if (choice.finish_reason !== 'stop') throw new Error(t.notesUnfinished(service.name, String(choice.finish_reason)))
-  let parsed: unknown
   try {
-    parsed = JSON.parse(choice.message?.content ?? '')
+    return JSON.parse(choice.message?.content ?? '')
   } catch {
     throw new Error(t.notesBadJson(service.name))
   }
-  return verifyNote(assertNoteShape(parsed), segments, r.meeting.myNotes, r.uiLang)
 }

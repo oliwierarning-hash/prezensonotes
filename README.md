@@ -147,7 +147,7 @@ Enter the client in a note and the app numbers your conversations with each pers
 ## Privacy and security
 
 - **No keys or personal data are in this repository.** Keys and recordings live only in `%APPDATA%` on each user's PC. [`.gitignore`](.gitignore) also excludes `.env` files, databases, `settings.json` and audio, in case one ends up in the folder.
-- **What leaves your computer:** audio chunks go to the chosen transcription service (Groq by default); the transcript and your typed notes go to the chosen notes service (Gemini by default), only when you click Create note or Test connections. Finished notes go to your private GitHub repository only when you click **Send to Prezenso**. Nothing else is sent anywhere.
+- **What leaves your computer:** audio chunks go to the chosen transcription service (Groq by default); the transcript and your typed notes go to the chosen notes service (Gemini by default), only when you click Create note or Test connections. A voice correction sends its recording to the transcription service, and the corrected text and the current note to the notes service; the recording is never written to disk. Finished notes go to your private GitHub repository only when you click **Send to Prezenso**. Nothing else is sent anywhere.
 - **API keys stay in the main process.** The window's code never sees them; it only asks the main process to make the request.
 - **Audio isn't kept.** Each chunk is deleted after its transcription is stored.
 - If you fork this project, never commit a `.env`, a `settings.json` or anything from `%APPDATA%\prezensonotes`.
@@ -159,6 +159,7 @@ Enter the client in a note and the app numbers your conversations with each pers
 - Switch **My notes / Enhanced** to compare. Click **source** next to any point to see the transcript fragment.
 - The bars button at the bottom opens the live transcript: search, show hidden echo, delete a fragment.
 - The language of a single meeting (Polish, English, German, auto) is at the bottom of its note. The language the notes are written in is **Settings → Notes language**, separate from the interface language.
+- The finished note is plain text you can always type in. Enter starts a new point or task, Backspace in an empty line removes it, and everything is saved straight away. Click a task's owner or deadline to change it. The section headings (Summary, Decisions and so on) are fixed. **Correct by voice** records a short message (“the deadline is Thursday, and delete the point about insurance”) and applies it to the note. You see what was heard, and **Undo** (or Ctrl+Z) goes back, also over several changes, until you close the app. Points you didn't mention stay untouched.
 - **Copy** / **Save to file** export the note as Markdown. **Copy transcript** copies it with speaker roles.
 - Recording stops automatically after 15 minutes of silence, when the computer sleeps, or when the call app stops using the mic.
 

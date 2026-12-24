@@ -9,7 +9,8 @@ import { Db } from './db'
 import { Settings } from './settings'
 import { setUserData } from './userData'
 import { TranscriptionQueue } from './queue'
-import { generateNote, TRANSCRIBERS } from './providers'
+import { askModel, generateNote, TRANSCRIBERS } from './providers'
+import { voiceEdit } from './voiceEdit'
 import { NOTES_PROVIDERS, STT_PROVIDERS } from '../shared/providers'
 import { planSend, sendToGitHub } from './prezensoSync'
 import { trayIcon } from './icon'
@@ -270,6 +271,29 @@ function start(): void {
     }, s.qwenUrl)
     db.updateMeeting(id, { note })
     return note
+  })
+  handle('notes:voice-edit', (id: string, wavs: ArrayBuffer[]) => {
+    const s = settings.public()
+    const stt = STT_PROVIDERS[s.sttProvider]
+    const notes = NOTES_PROVIDERS[s.notesProvider]
+    const sttKey = settings.key(stt.key)
+    const notesKey = settings.key(notes.key)
+    if (!sttKey) throw new Error(t().noNotesKey(stt.name))
+    if (!notesKey) throw new Error(t().noNotesKey(notes.name))
+    return voiceEdit(wavs.map((wav) => new Uint8Array(wav)), {
+      getMeeting: () => db.getMeeting(id),
+      // The meeting may have been in another language, but people correct notes in their own.
+      transcribe: (wav) => TRANSCRIBERS[s.sttProvider]({
+        wav, apiKey: sttKey, model: s.sttModel, language: lang, vocabulary: s.vocabulary,
+      }),
+      ask: (input) => askModel(s.notesProvider, {
+        apiKey: notesKey, model: s.notesModel, effort: s.notesEffort, uiLang: lang, input,
+        systemPrompt: readFileSync(join(root, 'prompts', 'poprawki-system.md'), 'utf8'),
+        schema: JSON.parse(readFileSync(join(root, 'prompts', 'poprawki-schema.json'), 'utf8')),
+      }, s.qwenUrl),
+      save: (note) => db.updateMeeting(id, { note }),
+      vocabulary: s.vocabulary, sttName: stt.name, lang, t: t(),
+    })
   })
   handle('settings:get', () => settings.public())
   handle('settings:save', (patch) => {

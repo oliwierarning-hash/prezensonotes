@@ -59,17 +59,14 @@ export function inlineRefs(schema: any): any {
   return walk(schema)
 }
 
-export interface NotesRequest {
+/** One question to a model that must answer with JSON in the given schema. */
+export interface ModelRequest {
   apiKey: string
   model: string
   systemPrompt: string
   schema: unknown
-  meeting: Meeting
-  segments: Segment[]
-  noteLang: NoteLang
-  vocabulary: string
-  template: TemplateId
-  /** Language of error messages and of the checks stored with the note. */
+  input: string
+  /** Language of error messages. */
   uiLang?: UiLang
   /** How long the model may "think". Lower is faster. */
   effort?: 'low' | 'medium' | 'high'
@@ -77,22 +74,41 @@ export interface NotesRequest {
   onUsage?: (input: number, output: number) => void
 }
 
+export interface NotesRequest extends Omit<ModelRequest, 'input'> {
+  meeting: Meeting
+  segments: Segment[]
+  noteLang: NoteLang
+  vocabulary: string
+  template: TemplateId
+}
+
 const TIMEOUT_MS = 180_000
 
-export async function generateNoteWithGemini(
-  r: NotesRequest, fetcher: typeof fetch = fetch, retryDelayMs = 3000,
-): Promise<Note> {
-  const t = dict(r.uiLang)
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(r.model)}:generateContent`
+/** Asks for a note and checks the answer against the source material. */
+export async function writeNote(r: NotesRequest, ask: (request: ModelRequest) => Promise<unknown>): Promise<Note> {
   // Clear echo is neither sent to the model nor accepted as evidence.
   const segments = r.segments.filter((s) => s.echo !== 'echo')
+  const { apiKey, model, systemPrompt, schema, uiLang, effort, onUsage } = r
+  const input = buildInput(r.meeting, segments, r.noteLang, r.vocabulary, r.template)
+  const answer = await ask({ apiKey, model, systemPrompt, schema, uiLang, effort, onUsage, input })
+  return verifyNote(assertNoteShape(answer), segments, r.meeting.myNotes, uiLang)
+}
+
+export const generateNoteWithGemini = (r: NotesRequest, fetcher: typeof fetch = fetch, retryDelayMs = 3000): Promise<Note> =>
+  writeNote(r, (request) => askGemini(request, fetcher, retryDelayMs))
+
+export async function askGemini(
+  r: ModelRequest, fetcher: typeof fetch = fetch, retryDelayMs = 3000,
+): Promise<unknown> {
+  const t = dict(r.uiLang)
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(r.model)}:generateContent`
   const deadline = AbortSignal.timeout(TIMEOUT_MS)
   const send = (withThinking: boolean) => fetcher(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': r.apiKey },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: r.systemPrompt }] },
-      contents: [{ role: 'user', parts: [{ text: buildInput(r.meeting, segments, r.noteLang, r.vocabulary, r.template) }] }],
+      contents: [{ role: 'user', parts: [{ text: r.input }] }],
       generationConfig: {
         responseMimeType: 'application/json', responseJsonSchema: inlineRefs(r.schema),
         ...(withThinking && r.effort ? { thinkingConfig: { thinkingLevel: r.effort.toUpperCase() } } : {}),
@@ -140,11 +156,9 @@ export async function generateNoteWithGemini(
     throw new Error(t.notesUnfinished('Gemini', candidate.finishReason))
   }
   const text = (candidate.content?.parts ?? []).filter((p: any) => !p.thought).map((p: any) => p.text ?? '').join('')
-  let parsed: unknown
   try {
-    parsed = JSON.parse(text)
+    return JSON.parse(text)
   } catch {
     throw new Error(t.notesBadJson('Gemini'))
   }
-  return verifyNote(assertNoteShape(parsed), segments, r.meeting.myNotes, r.uiLang)
 }

@@ -27,6 +27,7 @@ const api: Api = {
   getQueueStatus: () => ipcRenderer.invoke('queue:status'),
   retryQueue: () => ipcRenderer.invoke('queue:retry'),
   generateNote: (id, template) => ipcRenderer.invoke('notes:generate', id, template),
+  voiceEditNote: (id, wavs) => ipcRenderer.invoke('notes:voice-edit', id, wavs),
   exportMarkdown: (name, markdown) => ipcRenderer.invoke('notes:export', name, markdown),
   testConnections: () => ipcRenderer.invoke('connections:test'),
   onStartMeeting: subscribe('start-meeting'),

@@ -46,6 +46,9 @@ export interface Segment {
   echo?: 'echo' | 'uncertain'
 }
 
+/** How the user corrected an item: by hand or by dictating. */
+export type NoteOrigin = 'reczna' | 'glosowa'
+
 export interface Point {
   tresc: string
   pewnosc: 'pewne' | 'do_weryfikacji'
@@ -53,6 +56,8 @@ export interface Point {
   zrodla: string[]
   cytat: string
   ostrzezenia?: string[]
+  /** Set when the user changed or added this item. The quote then shows only where it came from. */
+  edycja?: NoteOrigin
 }
 
 export interface Task extends Omit<Point, 'tresc'> {
@@ -77,6 +82,20 @@ export interface Note {
   kwestie_otwarte: Point[]
   niejasnosci: Unclear[]
   action_plan: Task[]
+  /** The user corrected the note after it was generated. */
+  edytowano?: boolean
+}
+
+export interface VoiceEditResult {
+  /** The corrected note, or null when nothing was changed. */
+  note: Note | null
+  /** What the transcription service heard. */
+  heard: string
+  applied: number
+  /** Operations that pointed at something that does not exist. */
+  skipped: number
+  /** What the model did not understand. */
+  unclear: string | null
 }
 
 export interface PublicSettings {
@@ -158,6 +177,8 @@ export interface Api {
   getQueueStatus(): Promise<QueueStatus>
   retryQueue(): Promise<void>
   generateNote(meetingId: string, template: TemplateId): Promise<Note>
+  /** Changes the note as dictated. Takes the recorded fragments as WAV. */
+  voiceEditNote(meetingId: string, wavs: ArrayBuffer[]): Promise<VoiceEditResult>
   /** Returns false when the user cancels the save dialog. */
   exportMarkdown(suggestedName: string, markdown: string): Promise<boolean>
   testConnections(): Promise<{ stt: ConnectionResult; notes: ConnectionResult }>
