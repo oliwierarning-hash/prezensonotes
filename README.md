@@ -134,7 +134,7 @@ System audio ("Them") ─┘                     (queue, retries)               
 1. **Capture.** The microphone and the Windows output device (loopback) are recorded as two separate streams, cut into short chunks at pauses in speech.
 2. **Queue.** Each chunk is saved to disk first, then sent to Groq. If there's no key or no internet, chunks wait and are sent later, so a meeting is never lost. A chunk's audio file is deleted once its text is saved.
 3. **Echo.** Without headphones, your mic hears the other side. The app compares "Me" and "Them" text from the same moment: clear copies are hidden and left out of notes, unsure ones are marked. You can always restore a fragment with **these are my words**.
-4. **Notes.** When you click **Enhance notes**, the transcript and your own typed notes go to Gemini with a strict JSON schema and a template (General, 1:1, Client meeting, Voice note).
+4. **Notes.** When you click **Create note**, the transcript and your own typed notes go to Gemini with a strict JSON schema and a template (General, 1:1, Client meeting, Voice note).
 5. **Checks.** The app verifies the answer: cited fragments must exist, quotes must appear word for word in the transcript or your notes, deadlines must be backed by what was said, and dates must be valid. Anything that fails is shown as **to verify** with the reason.
 6. **Meeting detection.** Every few seconds the app reads which apps Windows reports as using the microphone (Zoom, Teams, Webex, browsers). When a call starts it asks whether to record. It never records without your click, and it stops when the call app has released the mic for a minute.
 
@@ -143,7 +143,7 @@ The prompts are in [`prompts/`](prompts/). The verification logic is in [`src/co
 ## Privacy and security
 
 - **No keys or personal data are in this repository.** Keys and recordings live only in `%APPDATA%` on each user's PC. [`.gitignore`](.gitignore) also excludes `.env` files, databases, `settings.json` and audio, in case one ends up in the folder.
-- **What leaves your computer:** audio chunks go to the chosen transcription service (Groq by default); the transcript and your typed notes go to the chosen notes service (Gemini by default), only when you click Enhance notes or Test connections. Nothing else is sent anywhere.
+- **What leaves your computer:** audio chunks go to the chosen transcription service (Groq by default); the transcript and your typed notes go to the chosen notes service (Gemini by default), only when you click Create note or Test connections. Nothing else is sent anywhere.
 - **API keys stay in the main process.** The window's code never sees them; it only asks the main process to make the request.
 - **Audio isn't kept.** Each chunk is deleted after its transcription is stored.
 - If you fork this project, never commit a `.env`, a `settings.json` or anything from `%APPDATA%\prezensonotes`.
@@ -151,7 +151,7 @@ The prompts are in [`prompts/`](prompts/). The verification logic is in [`src/co
 ## Everyday use
 
 - **+ New note** starts recording mic and system audio straight away. **Microphone only** is for voice notes.
-- Type your own key points while you talk. After the meeting click **Enhance notes**.
+- Type your own key points while you talk. After the meeting click **Create note**.
 - Switch **My notes / Enhanced** to compare. Click **source** next to any point to see the transcript fragment.
 - The bars button at the bottom opens the live transcript: search, show hidden echo, delete a fragment.
 - The language of a single meeting (Polish, English, German, auto) is at the bottom of its note. The language the notes are written in is **Settings → Notes language**, separate from the interface language.

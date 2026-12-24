@@ -30,8 +30,8 @@ const pl = {
   step1Text: 'Jeden do transkrypcji, jeden do notatek (DeepInfra obsługuje oba).',
   step2Title: 'Zrób test słuchawek',
   step2Text: 'Bez słuchawek głos rozmówców wraca jako echo.',
-  step3Title: 'Nagraj i ulepsz',
-  step3Text: 'Po spotkaniu kliknij „Ulepsz notatki”.',
+  step3Title: 'Nagraj i stwórz notatkę',
+  step3Text: 'Po spotkaniu kliknij „Stwórz notatkę”.',
   goToSettings: 'Przejdź do ustawień',
 
   // Note
@@ -83,7 +83,7 @@ const pl = {
   templateVoice: 'Notatka głosowa',
   creatingNote: 'Tworzę notatkę…',
   regenerate: 'Wygeneruj ponownie',
-  enhance: 'Ulepsz notatki',
+  enhance: 'Stwórz notatkę',
 
   // Enhanced note
   toVerify: 'do weryfikacji',
@@ -262,8 +262,8 @@ const en: Dict = {
   step1Text: 'One for transcription, one for notes (DeepInfra does both).',
   step2Title: 'Run the headphone test',
   step2Text: 'Without headphones, other people’s voices come back as echo.',
-  step3Title: 'Record and enhance',
-  step3Text: 'After the meeting, click “Enhance notes”.',
+  step3Title: 'Record and create a note',
+  step3Text: 'After the meeting, click “Create note”.',
   goToSettings: 'Go to settings',
 
   kindMeeting: 'Meeting',
@@ -314,7 +314,7 @@ const en: Dict = {
   templateVoice: 'Voice note',
   creatingNote: 'Writing note…',
   regenerate: 'Generate again',
-  enhance: 'Enhance notes',
+  enhance: 'Create note',
 
   toVerify: 'to verify',
   modelUnsure: 'The model wasn’t sure about this point.',

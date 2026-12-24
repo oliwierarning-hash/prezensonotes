@@ -89,14 +89,14 @@ Wszystko, co prywatne, jest przypisane do **użytkownika Windows** i leży poza 
 1. **Nagrywanie:** mikrofon i dźwięk urządzenia wyjściowego Windows to dwa osobne strumienie cięte na krótkie fragmenty w pauzach.
 2. **Kolejka:** każdy fragment trafia najpierw na dysk, potem do Groq. Bez klucza lub internetu czeka i zostaje wysłany później. Plik audio jest usuwany po zapisaniu tekstu.
 3. **Echo:** bez słuchawek aplikacja porównuje tekst „Ja” i „Oni” z tego samego momentu. Wyraźne kopie ukrywa i pomija w notatkach, niepewne oznacza. Przycisk **to moje słowa** przywraca fragment.
-4. **Notatka:** po kliknięciu **Ulepsz notatki** transkrypcja i Twoje hasła trafiają do Gemini razem ze ścisłym schematem JSON i szablonem (Ogólne, 1:1, Spotkanie z klientem, Notatka głosowa).
+4. **Notatka:** po kliknięciu **Stwórz notatkę** transkrypcja i Twoje hasła trafiają do Gemini razem ze ścisłym schematem JSON i szablonem (Ogólne, 1:1, Spotkanie z klientem, Notatka głosowa).
 5. **Kontrola:** aplikacja sprawdza, czy wskazane fragmenty istnieją, czy cytaty i słowa o terminach padły dosłownie oraz czy daty są poprawne. To, co nie przejdzie kontroli, oznacza jako „do weryfikacji” z powodem.
 6. **Wykrywanie spotkań:** aplikacja co kilka sekund sprawdza w Windows, czy Zoom, Teams, Webex lub przeglądarka używa mikrofonu. Wtedy pyta, czy nagrywać. Bez kliknięcia nic nie nagrywa.
 
 ## Prywatność
 
 - W repozytorium nie ma kluczy ani danych osobowych. `.gitignore` dodatkowo wyklucza pliki `.env`, bazy danych, `settings.json` i nagrania.
-- Fragmenty audio trafiają do wybranej usługi transkrypcji (domyślnie Groq). Transkrypcja i Twoje hasła trafiają do wybranej usługi notatek (domyślnie Gemini), tylko gdy klikniesz **Ulepsz notatki** albo **Sprawdź połączenia**.
+- Fragmenty audio trafiają do wybranej usługi transkrypcji (domyślnie Groq). Transkrypcja i Twoje hasła trafiają do wybranej usługi notatek (domyślnie Gemini), tylko gdy klikniesz **Stwórz notatkę** albo **Sprawdź połączenia**.
 - Klucze zostają w procesie głównym aplikacji. Interfejs ich nie widzi.
 
 ## Język
