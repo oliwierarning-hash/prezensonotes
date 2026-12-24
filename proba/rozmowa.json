@@ -1,0 +1,20 @@
+{
+  "opis": "Wymyślona rozmowa z pułapkami: zmieniona kwota, brak terminu, brak właściciela, pomysł bez decyzji.",
+  "data": "2027-01-12T10:00:00",
+  "wypowiedzi": [
+    ["oni", "Dzień dobry, chcielibyśmy z mężem wziąć kredyt hipoteczny. Myśleliśmy o czterystu tysiącach złotych."],
+    ["ja", "Dzień dobry. A jaki mają państwo wkład własny?"],
+    ["oni", "Mamy osiemdziesiąt tysięcy złotych oszczędności."],
+    ["ja", "Rozumiem. A jak wyglądają dochody?"],
+    ["oni", "Ja zarabiam siedem tysięcy dwieście złotych na rękę, mam umowę o pracę na czas nieokreślony. Mąż prowadzi działalność od trzech lat."],
+    ["ja", "A ile mąż zarabia miesięcznie?"],
+    ["oni", "Nie pamiętam dokładnie, musiałabym to sprawdzić."],
+    ["oni", "Aha, i jednak potrzebujemy czterystu dwudziestu tysięcy, bo dojdzie remont kuchni."],
+    ["ja", "Dobrze, czyli liczymy czterysta dwadzieścia tysięcy. Przygotuję porównanie trzech banków i wyślę je mailem jutro."],
+    ["oni", "Super. Ja wyślę zaświadczenie o zarobkach, ale jeszcze nie wiem kiedy."],
+    ["ja", "Można też pomyśleć o ubezpieczeniu na życie, ale to na razie tylko pomysł."],
+    ["oni", "Na ubezpieczenie na razie się nie decydujemy."],
+    ["ja", "Ktoś powinien jeszcze sprawdzić księgę wieczystą mieszkania."],
+    ["oni", "Dobrze, to jesteśmy w kontakcie. Do usłyszenia."]
+  ]
+}

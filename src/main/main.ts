@@ -1,17 +1,18 @@
 import {
   app, BrowserWindow, clipboard, desktopCapturer, dialog, ipcMain, Menu, powerMonitor, screen, session, Tray,
 } from 'electron'
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import type { RecordingState, Source, TemplateId } from '../shared/types'
 import { Db } from './db'
 import { Settings } from './settings'
+import { setUserData } from './userData'
 import { TranscriptionQueue } from './queue'
-import { transcribeWithGroq } from './groq'
-import { generateNoteWithGemini } from './gemini'
+import { generateNote, TRANSCRIBERS } from './providers'
+import { NOTES_PROVIDERS, STT_PROVIDERS } from '../shared/providers'
 import { trayIcon } from './icon'
-import { testGemini, testGroq } from './connectionTest'
+import { testNotes, testStt } from './connectionTest'
 import { watchMeetings } from './meetingWatch'
 import { appLabel, dict, type UiLang } from '../shared/i18n'
 
@@ -19,13 +20,7 @@ const root = join(__dirname, '..', '..', '..')
 const preload = join(__dirname, 'preload.js')
 const page = (name: string) => join(root, 'dist', 'renderer', name)
 
-if (process.env.MG_USERDATA) {
-  app.setPath('userData', process.env.MG_USERDATA)
-} else {
-  // Installs from before the rename keep their notes in the old folder.
-  const legacy = join(app.getPath('appData'), 'mojagranola')
-  if (existsSync(legacy)) app.setPath('userData', legacy)
-}
+setUserData()
 
 let main: BrowserWindow | null = null
 let indicator: BrowserWindow | null = null
@@ -138,11 +133,14 @@ function start(): void {
   }
   const queue = new TranscriptionQueue({
     db,
-    transcribe: transcribeWithGroq,
+    transcribe: (request, provider) => TRANSCRIBERS[provider](request),
     config: (meetingId) => {
       const s = settings.public()
       const language = db.getMeeting(meetingId)?.spokenLang ?? s.spokenLang
-      return { apiKey: settings.key('groqKey'), model: s.sttModel, language, vocabulary: s.vocabulary }
+      return {
+        provider: s.sttProvider, apiKey: settings.key(STT_PROVIDERS[s.sttProvider].key), model: s.sttModel,
+        language, vocabulary: s.vocabulary,
+      }
     },
     onSegments: (id) => send('segments-changed', id),
     onStatus: (status) => send('queue-status', status),
@@ -208,11 +206,14 @@ function start(): void {
   handle('connections:test', async () => {
     const s = settings.public()
     const files = notesFiles()
-    const [groq, gemini] = await Promise.all([
-      testGroq(settings.key('groqKey'), s.sttModel, lang),
-      testGemini(settings.key('geminiKey'), s.notesModel, files.systemPrompt, files.schema, s.notesEffort, lang),
+    const [stt, notes] = await Promise.all([
+      testStt(s.sttProvider, settings.key(STT_PROVIDERS[s.sttProvider].key), s.sttModel, lang),
+      testNotes(
+        s.notesProvider, settings.key(NOTES_PROVIDERS[s.notesProvider].key), s.notesModel, s.qwenUrl,
+        files.systemPrompt, files.schema, s.notesEffort, lang,
+      ),
     ])
-    return { groq, gemini }
+    return { stt, notes }
   })
   handle('notes:export', async (name: string, markdown: string) => {
     const safeName = String(name).replace(/[<>:"/\\|?*\x00-\x1f]/g, ' ').trim().slice(0, 80) || t().defaultFileName
@@ -227,18 +228,19 @@ function start(): void {
   handle('notes:generate', async (id: string, template: TemplateId) => {
     const meeting = db.getMeeting(id)
     if (!meeting) throw new Error(t().noSuchMeeting)
-    const apiKey = settings.key('geminiKey')
-    if (!apiKey) throw new Error(t().noGeminiKey)
+    const s = settings.public()
+    const service = NOTES_PROVIDERS[s.notesProvider]
+    const apiKey = settings.key(service.key)
+    if (!apiKey) throw new Error(t().noNotesKey(service.name))
     const segments = db.listSegments(id)
     if (!segments.length && !meeting.myNotes.trim()) {
       throw new Error(t().nothingToSummarize)
     }
-    const s = settings.public()
-    const note = await generateNoteWithGemini({
+    const note = await generateNote(s.notesProvider, {
       apiKey, model: s.notesModel, noteLang: s.noteLang, vocabulary: s.vocabulary, meeting, segments, template,
       effort: s.notesEffort, uiLang: lang,
       ...notesFiles(),
-    })
+    }, s.qwenUrl)
     db.updateMeeting(id, { note })
     return note
   })

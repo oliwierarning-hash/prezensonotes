@@ -64,6 +64,12 @@ Aplikacja nie zawiera żadnych kluczy. Każdy używa własnych.
 
 Przed nagrywaniem prawdziwych spotkań sprawdź aktualne cenniki oraz zasady przechowywania i wykorzystania danych u obu dostawców. Darmowe progi mogą mieć inne zasady niż płatne.
 
+### Inne usługi i porównanie
+
+W **Ustawieniach** możesz też wybrać **DeepInfra** (transkrypcja i notatki, jeden klucz) albo **Qwen** z Alibaba (notatki, klucz i adres z konsoli Model Studio). Wystarczą klucze usług, które wybierzesz.
+
+`npm run porownaj` sprawdza wszystkie usługi z zapisanym kluczem na wymyślonej rozmowie z `proba/rozmowa.json` i zapisuje raport w folderze `porownanie`. Własne nagranie: `npm run porownaj -- "C:\sciezka\nagranie.mp3"`. Takie nagranie trafia do **wszystkich** usług z zapisanym kluczem, a raport zawiera pełną treść rozmowy.
+
 ## Inny komputer lub inny użytkownik
 
 Wszystko, co prywatne, jest przypisane do **użytkownika Windows** i leży poza folderem projektu:
@@ -90,7 +96,7 @@ Wszystko, co prywatne, jest przypisane do **użytkownika Windows** i leży poza 
 ## Prywatność
 
 - W repozytorium nie ma kluczy ani danych osobowych. `.gitignore` dodatkowo wyklucza pliki `.env`, bazy danych, `settings.json` i nagrania.
-- Fragmenty audio trafiają do Groq. Transkrypcja i Twoje hasła trafiają do Gemini, tylko gdy klikniesz **Ulepsz notatki** albo **Sprawdź połączenia**.
+- Fragmenty audio trafiają do wybranej usługi transkrypcji (domyślnie Groq). Transkrypcja i Twoje hasła trafiają do wybranej usługi notatek (domyślnie Gemini), tylko gdy klikniesz **Ulepsz notatki** albo **Sprawdź połączenia**.
 - Klucze zostają w procesie głównym aplikacji. Interfejs ich nie widzi.
 
 ## Język

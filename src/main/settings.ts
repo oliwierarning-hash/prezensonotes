@@ -2,16 +2,16 @@ import { safeStorage } from 'electron'
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import type { PublicSettings, SettingsPatch } from '../shared/types'
 import { dict, UI_LANGS } from '../shared/i18n'
+import { KEY_NAMES, NOTES_PROVIDERS, STT_PROVIDERS, type KeyName } from '../shared/providers'
 
-interface Stored extends Omit<PublicSettings, 'hasGroqKey' | 'hasGeminiKey'> {
-  groqKey: string // encrypted, base64
-  geminiKey: string
-}
+/** Keys are encrypted, base64. */
+type Stored = Omit<PublicSettings, 'savedKeys'> & Record<KeyName, string>
 
 const DEFAULTS: Stored = {
-  uiLang: 'pl', spokenLang: 'pl', noteLang: 'pl', vocabulary: '', sttModel: 'whisper-large-v3',
-  notesModel: 'gemini-3.8-flash', micDeviceId: '', detectMeetings: true, notesEffort: 'low',
-  groqKey: '', geminiKey: '',
+  uiLang: 'pl', spokenLang: 'pl', noteLang: 'pl', vocabulary: '',
+  sttProvider: 'groq', sttModel: 'whisper-large-v3', notesProvider: 'gemini', notesModel: 'gemini-3.8-flash', qwenUrl: '',
+  micDeviceId: '', detectMeetings: true, notesEffort: 'low',
+  groqKey: '', geminiKey: '', deepinfraKey: '', qwenKey: '',
 }
 
 export class Settings {
@@ -27,16 +27,25 @@ export class Settings {
       }
     }
     this.data = { ...DEFAULTS, ...saved }
+    this.repair()
+  }
+
+  private repair(): void {
     if (!UI_LANGS.includes(this.data.uiLang)) this.data.uiLang = 'pl'
+    if (!Object.hasOwn(STT_PROVIDERS, this.data.sttProvider)) this.data.sttProvider = 'groq'
+    if (!Object.hasOwn(NOTES_PROVIDERS, this.data.notesProvider)) this.data.notesProvider = 'gemini'
   }
 
   public(): PublicSettings {
-    const { groqKey, geminiKey, ...rest } = this.data
-    return { ...rest, hasGroqKey: !!groqKey, hasGeminiKey: !!geminiKey }
+    const { groqKey, geminiKey, deepinfraKey, qwenKey, ...rest } = this.data
+    return {
+      ...rest,
+      savedKeys: { groqKey: !!groqKey, geminiKey: !!geminiKey, deepinfraKey: !!deepinfraKey, qwenKey: !!qwenKey },
+    }
   }
 
   /** Keys never leave the main process. */
-  key(name: 'groqKey' | 'geminiKey'): string | null {
+  key(name: KeyName): string | null {
     if (!this.data[name]) return null
     try {
       return safeStorage.decryptString(Buffer.from(this.data[name], 'base64'))
@@ -46,10 +55,12 @@ export class Settings {
   }
 
   save(patch: SettingsPatch): PublicSettings {
-    const { groqKey, geminiKey, ...rest } = patch
+    const { groqKey, geminiKey, deepinfraKey, qwenKey, ...rest } = patch
+    const keys = { groqKey, geminiKey, deepinfraKey, qwenKey }
     Object.assign(this.data, rest)
-    if (!UI_LANGS.includes(this.data.uiLang)) this.data.uiLang = 'pl'
-    for (const [name, value] of [['groqKey', groqKey], ['geminiKey', geminiKey]] as const) {
+    this.repair()
+    for (const name of KEY_NAMES) {
+      const value = keys[name]
       if (value === undefined) continue
       if (value && !safeStorage.isEncryptionAvailable()) {
         throw new Error(dict(this.data.uiLang).encryptionUnavailable)

@@ -73,6 +73,8 @@ export interface NotesRequest {
   uiLang?: UiLang
   /** How long the model may "think". Lower is faster. */
   effort?: 'low' | 'medium' | 'high'
+  /** Tokens used, thinking included in the output. */
+  onUsage?: (input: number, output: number) => void
 }
 
 const TIMEOUT_MS = 180_000
@@ -115,32 +117,34 @@ export async function generateNoteWithGemini(
         withThinking = false
         continue
       }
-      if (response.status === 429) throw new ApiError(t.geminiQuota, 429)
+      if (response.status === 429) throw new ApiError(t.notesQuota('Gemini'), 429)
       if ((response.status === 500 || response.status === 503) && !retried) {
         retried = true
         await new Promise((resolve) => setTimeout(resolve, retryDelayMs))
         continue
       }
-      if (response.status === 503) throw new ApiError(t.geminiOverloaded, 503)
+      if (response.status === 503) throw new ApiError(t.notesOverloaded('Gemini'), 503)
       throw new ApiError(`Gemini ${response.status}: ${detail}`, response.status)
     }
   } catch (error) {
     if (deadline.aborted) {
-      throw new Error(t.geminiTimeout)
+      throw new Error(t.notesTimeout('Gemini'))
     }
     throw error
   }
+  const used = body.usageMetadata
+  if (used) r.onUsage?.(used.promptTokenCount ?? 0, (used.candidatesTokenCount ?? 0) + (used.thoughtsTokenCount ?? 0))
   const candidate = body.candidates?.[0]
-  if (!candidate) throw new Error(t.geminiEmpty)
+  if (!candidate) throw new Error(t.notesEmpty('Gemini'))
   if (candidate.finishReason !== 'STOP') {
-    throw new Error(t.geminiUnfinished(candidate.finishReason))
+    throw new Error(t.notesUnfinished('Gemini', candidate.finishReason))
   }
   const text = (candidate.content?.parts ?? []).filter((p: any) => !p.thought).map((p: any) => p.text ?? '').join('')
   let parsed: unknown
   try {
     parsed = JSON.parse(text)
   } catch {
-    throw new Error(t.geminiBadJson)
+    throw new Error(t.notesBadJson('Gemini'))
   }
   return verifyNote(assertNoteShape(parsed), segments, r.meeting.myNotes, r.uiLang)
 }

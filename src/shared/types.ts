@@ -1,4 +1,5 @@
 import type { UiLang } from './i18n'
+import type { KeyName, NotesProvider, SttProvider } from './providers'
 export type Source = 'ja' | 'oni'
 export type Mode = 'spotkanie' | 'mikrofon'
 export type SpokenLang = 'auto' | 'pl' | 'de' | 'en'
@@ -67,25 +68,29 @@ export interface PublicSettings {
   spokenLang: SpokenLang
   noteLang: NoteLang
   vocabulary: string
+  sttProvider: SttProvider
   sttModel: string
+  notesProvider: NotesProvider
   notesModel: string
+  /** Address of the Alibaba workspace, needed only for Qwen. */
+  qwenUrl: string
   micDeviceId: string
   detectMeetings: boolean
   notesEffort: 'low' | 'medium' | 'high'
-  hasGroqKey: boolean
-  hasGeminiKey: boolean
+  /** Which keys are saved. The keys themselves never leave the main process. */
+  savedKeys: Record<KeyName, boolean>
 }
 
 export type TemplateId = 'ogolne' | 'jeden_na_jeden' | 'klient' | 'glosowa'
 
 export interface ConnectionResult {
+  /** Name of the tested service. */
+  name: string
   ok: boolean
   message: string
 }
 
-export type SettingsPatch = Partial<
-  Omit<PublicSettings, 'hasGroqKey' | 'hasGeminiKey'> & { groqKey: string; geminiKey: string }
->
+export type SettingsPatch = Partial<Omit<PublicSettings, 'savedKeys'> & Record<KeyName, string>>
 
 /** Already translated text for the "looks like a meeting" window. */
 export interface PromptText {
@@ -130,7 +135,7 @@ export interface Api {
   generateNote(meetingId: string, template: TemplateId): Promise<Note>
   /** Returns false when the user cancels the save dialog. */
   exportMarkdown(suggestedName: string, markdown: string): Promise<boolean>
-  testConnections(): Promise<{ groq: ConnectionResult; gemini: ConnectionResult }>
+  testConnections(): Promise<{ stt: ConnectionResult; notes: ConnectionResult }>
   onStartMeeting(cb: () => void): () => void
   onCallEnded(cb: (app: string) => void): () => void
   onPrompt(cb: (text: PromptText) => void): () => void

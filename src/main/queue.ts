@@ -3,10 +3,12 @@
 import { readFileSync, rmSync } from 'node:fs'
 import type { QueueStatus, SpokenLang } from '../shared/types'
 import type { Db } from './db'
-import { ApiError, classify, type Transcribe } from './groq'
+import { ApiError, classify, type SttRequest, type Transcribe } from './groq'
+import { STT_PROVIDERS, type SttProvider } from '../shared/providers'
 import { dict, type UiLang } from '../shared/i18n'
 
 export interface SttConfig {
+  provider: SttProvider
   apiKey: string | null
   model: string
   language: SpokenLang
@@ -15,7 +17,8 @@ export interface SttConfig {
 
 export interface QueueDeps {
   db: Db
-  transcribe: Transcribe
+  /** The provider comes from the same config as the key, so a key never reaches another service. */
+  transcribe: (request: SttRequest, provider: SttProvider) => ReturnType<Transcribe>
   /** The language belongs to the meeting the fragment comes from. */
   config: (meetingId: string) => SttConfig
   onSegments: (meetingId: string) => void
@@ -79,9 +82,10 @@ export class TranscriptionQueue {
         const t = dict(this.deps.uiLang?.())
         const chunk = this.deps.db.nextChunk(MAX_ATTEMPTS)
         if (!chunk) break
-        const config = this.deps.config(chunk.meetingId)
+        const { provider, ...config } = this.deps.config(chunk.meetingId)
+        const service = STT_PROVIDERS[provider].name
         if (!config.apiKey) {
-          this.problem = t.queueNoKey
+          this.problem = t.queueNoKey(service)
           break
         }
 
@@ -100,7 +104,7 @@ export class TranscriptionQueue {
 
         try {
           this.lastRequest = Date.now()
-          const raw = await this.deps.transcribe({ ...config, apiKey: config.apiKey, wav })
+          const raw = await this.deps.transcribe({ ...config, apiKey: config.apiKey, wav }, provider)
           if (this.stopped) break
           const length = chunk.endMs - chunk.startMs
           const clamp = (ms: number) => chunk.startMs + Math.min(length, Math.max(0, Math.round(ms)))
@@ -126,17 +130,17 @@ export class TranscriptionQueue {
           const status = error instanceof ApiError ? error.status : 0
           const message = error instanceof Error ? error.message : String(error)
           if (status === 401 || status === 403) {
-            this.problem = t.queueBadKey
+            this.problem = t.queueBadKey(service)
             break
           }
           if (status === 429) {
             const delay = (error as ApiError).retryAfterMs ?? 60_000
-            this.problem = t.queueRateLimit(Math.ceil(delay / 1000))
+            this.problem = t.queueRateLimit(service, Math.ceil(delay / 1000))
             this.waitAndResume(delay)
             break
           }
           if (status === 0 || status >= 500) {
-            this.problem = t.queueOffline(message)
+            this.problem = t.queueOffline(service, message)
             this.waitAndResume(30_000)
             break
           }

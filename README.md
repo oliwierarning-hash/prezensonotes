@@ -98,6 +98,12 @@ The defaults are `whisper-large-v3` (Groq) and `gemini-3.8-flash` (Gemini). You 
 
 Both providers have free tiers with rate limits; heavier use is billed by the provider on your account. Check each provider's current pricing, data-retention and data-usage terms before recording real meetings. Free tiers can come with different data terms than paid ones.
 
+### Other services and comparing them
+
+In **Settings** you can also choose **DeepInfra** (transcription and notes, one key) or **Qwen** from Alibaba (notes; key and address from the Model Studio console). You only need keys for the services you choose.
+
+`npm run porownaj` tries every service that has a saved key on an invented conversation (`proba/rozmowa.json`) and saves a report in `porownanie`. For your own recording: `npm run porownaj -- "C:\path\recording.mp3"`. That recording goes to **every** service with a saved key, and the report contains the full conversation.
+
 ## Using it on another PC or for another person
 
 Everything personal lives **per Windows user**, outside the project folder:
@@ -137,7 +143,7 @@ The prompts are in [`prompts/`](prompts/). The verification logic is in [`src/co
 ## Privacy and security
 
 - **No keys or personal data are in this repository.** Keys and recordings live only in `%APPDATA%` on each user's PC. [`.gitignore`](.gitignore) also excludes `.env` files, databases, `settings.json` and audio, in case one ends up in the folder.
-- **What leaves your computer:** audio chunks go to Groq; the transcript and your typed notes go to Gemini (only when you click Enhance notes or Test connections). Nothing else is sent anywhere.
+- **What leaves your computer:** audio chunks go to the chosen transcription service (Groq by default); the transcript and your typed notes go to the chosen notes service (Gemini by default), only when you click Enhance notes or Test connections. Nothing else is sent anywhere.
 - **API keys stay in the main process.** The window's code never sees them; it only asks the main process to make the request.
 - **Audio isn't kept.** Each chunk is deleted after its transcription is stored.
 - If you fork this project, never commit a `.env`, a `settings.json` or anything from `%APPDATA%\prezensonotes`.

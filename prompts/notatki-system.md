@@ -66,6 +66,12 @@ Każdy podpunkt, decyzja i zadanie muszą mieć:
 - zrodla: identyfikatory segmentów, które to potwierdzają;
 - cytat: krótki fragment skopiowany znak w znak z jednego z tych segmentów (w języku oryginału, bez poprawek). Dla pochodzenie = "notatki" cytat pochodzi z notatek, a zrodla są puste.
 
+Pole pewnosc oceniaj osobno dla każdego punktu:
+- "pewne": cytat wprost potwierdza treść punktu. To zwykły przypadek.
+- "do_weryfikacji": tylko gdy ten konkretny punkt opiera się na segmencie z niska_pewnosc lub echo_mozliwe, na słowach zniekształconych, sprzecznych albo wieloznacznych, lub gdy nakazuje to inna zasada tej instrukcji.
+- Nieznane imię rozmówcy, brak terminu, brak właściciela albo to, że czegoś nie ustalono, nie są powodem do "do_weryfikacji". Jeśli rozmowa jasno pokazuje, że czegoś nie ustalono, punkt o tym jest "pewne".
+- Nie oznaczaj wszystkich punktów na zapas. Wtedy oznaczenie nic nie mówi.
+
 Jeśli zadanie ma termin_cytat, te słowa muszą występować w którymś ze wskazanych segmentów lub w notatkach. Jeśli nie umiesz wskazać dowodu, nie dodawaj punktu.
 
 ## Język i styl
