@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { toMarkdown } from '../core/markdown'
 import { transcriptText } from '../core/transcript'
 import type { Meeting, QueueStatus, Segment, SpokenLang, TemplateId } from '../shared/types'
+import { changedSinceSent } from '../core/conversation'
 import { Bars } from './Bars'
+import { ClientBar } from './ClientBar'
 import { EnhancedNote } from './EnhancedNote'
 import { formatTime, TranscriptPanel } from './TranscriptPanel'
 import type { Recorder } from './useRecorder'
@@ -14,14 +16,17 @@ interface Props {
   queue: QueueStatus
   onChange: (patch: Partial<Meeting>) => void
   onDelete: () => void
+  /** Client data and numbers can change in several meetings at once. */
+  onReload: (meetings: Meeting[]) => void
 }
 
-export function NoteView({ meeting, recorder, queue, onChange, onDelete }: Props) {
+export function NoteView({ meeting, recorder, queue, onChange, onDelete, onReload }: Props) {
   const [segments, setSegments] = useState<Segment[]>([])
   const [panel, setPanel] = useState(false)
   const [highlight, setHighlight] = useState<string[]>([])
   const [tab, setTab] = useState<'mine' | 'ai'>(meeting.note ? 'ai' : 'mine')
   const [generating, setGenerating] = useState(false)
+  const [sending, setSending] = useState(false)
   const [template, setTemplate] = useState<TemplateId>(meeting.mode === 'mikrofon' ? 'glosowa' : 'ogolne')
   const [message, setMessage] = useState<string | null>(null)
   const { lang, t } = useI18n()
@@ -68,10 +73,25 @@ export function NoteView({ meeting, recorder, queue, onChange, onDelete }: Props
         setMessage(t.noteReady(Math.round((Date.now() - begun) / 1000)))
       }
     } catch (e) {
-      if (alive.current) setMessage((e as Error).message.replace(/^Error invoking remote method '[^']+': (\w*Error: )?/, ''))
+      if (alive.current) setMessage(errorText(e))
     } finally {
       if (alive.current) setGenerating(false)
     }
+  }
+
+  const errorText = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']+': (\w*Error: )?/, '')
+  const apply = async (change: Promise<Meeting[]>) => {
+    setMessage(null)
+    try {
+      onReload(await change)
+    } catch (e) {
+      if (alive.current) setMessage(errorText(e))
+    }
+  }
+  const send = async () => {
+    setSending(true)
+    await apply(window.api.sendToPrezenso(meeting.id))
+    if (alive.current) setSending(false)
   }
 
   const copyTranscript = async () => {
@@ -115,6 +135,8 @@ export function NoteView({ meeting, recorder, queue, onChange, onDelete }: Props
           <button className="link" onClick={onDelete} disabled={recording}>{t.delete}</button>
         </div>
 
+        <ClientBar meeting={meeting} apply={apply} />
+
         {meeting.note && (
           <div className="tabs">
             <div className="segmented" role="group" aria-label={t.noteView}>
@@ -134,6 +156,17 @@ export function NoteView({ meeting, recorder, queue, onChange, onDelete }: Props
             >
               {t.saveToFile}
             </button>
+            {meeting.sent && (
+              <span className="hint">
+                {changedSinceSent(meeting) ? t.changedAfterSending
+                  : t.sentAt(new Date(meeting.sent.at).toLocaleString(t.locale, { dateStyle: 'short', timeStyle: 'short' }))}
+              </span>
+            )}
+            {(!meeting.sent || changedSinceSent(meeting)) && (
+              <button onClick={() => void send()} disabled={sending || generating || !meeting.client} title={meeting.client ? undefined : t.sendNeedsClient}>
+                {sending ? t.sending : meeting.sent ? t.sendAgain : t.send}
+              </button>
+            )}
           </div>
         )}
 

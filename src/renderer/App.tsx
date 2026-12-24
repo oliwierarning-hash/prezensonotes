@@ -66,7 +66,7 @@ export function App() {
     const needle = query.trim().toLowerCase()
     const result = new Map<string, Meeting[]>()
     for (const m of meetings) {
-      if (needle && !`${m.title} ${m.myNotes} ${JSON.stringify(m.note ?? '')}`.toLowerCase().includes(needle)) continue
+      if (needle && !`${m.title} ${m.client?.name ?? ''} ${m.myNotes} ${JSON.stringify(m.note ?? '')}`.toLowerCase().includes(needle)) continue
       const label = dayLabel(m.createdAt, t)
       result.set(label, [...(result.get(label) ?? []), m])
     }
@@ -91,6 +91,7 @@ export function App() {
                 <button key={m.id} className={`meeting ${m.id === view ? 'active' : ''}`} onClick={() => setView(m.id)}>
                   <span>{m.title || t.untitled}</span>
                   <small>
+                    {m.client && `${m.client.name} · ${m.conversationNo} · `}
                     {recorder.meetingId === m.id ? <b className="rec">{t.recordingNow}</b>
                       : new Date(m.createdAt).toLocaleTimeString(t.locale, { hour: '2-digit', minute: '2-digit' })}
                   </small>
@@ -117,6 +118,7 @@ export function App() {
           meeting={selected}
           recorder={recorder}
           queue={queue}
+          onReload={setMeetings}
           onChange={(patch) => setMeetings((all) => all.map((m) => (m.id === selected.id ? { ...m, ...patch } : m)))}
           onDelete={() =>
             void window.api.deleteMeeting(selected.id).then((deleted) => {

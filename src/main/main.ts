@@ -11,6 +11,7 @@ import { setUserData } from './userData'
 import { TranscriptionQueue } from './queue'
 import { generateNote, TRANSCRIBERS } from './providers'
 import { NOTES_PROVIDERS, STT_PROVIDERS } from '../shared/providers'
+import { planSend, sendToGitHub } from './prezensoSync'
 import { trayIcon } from './icon'
 import { testNotes, testStt } from './connectionTest'
 import { watchMeetings } from './meetingWatch'
@@ -177,13 +178,39 @@ function start(): void {
     if (!meeting) return false
     const answer = await dialog.showMessageBox(main!, {
       type: 'warning', buttons: [t().cancel, t().delete], defaultId: 0, cancelId: 0,
-      message: t().confirmDeleteMeeting(meeting.title), detail: t().deleteMeetingDetail,
+      message: t().confirmDeleteMeeting(meeting.title), detail: meeting.sent ? `${t().deleteMeetingDetail} ${t().deleteSentDetail}` : t().deleteMeetingDetail,
     })
     if (answer.response !== 1) return false
     for (const chunk of db.chunksOf(id)) rmSync(chunk.path, { force: true })
     db.deleteMeeting(id)
     queue.kick()
     return true
+  })
+  handle('clients:list', () => db.listClients())
+  handle('clients:update', (id: string, patch) => {
+    db.updateClient(id, patch)
+    return db.listMeetings()
+  })
+  handle('meetings:set-client', (id: string, name: string) => {
+    db.setMeetingClient(id, String(name).slice(0, 120))
+    return db.listMeetings()
+  })
+  handle('meetings:set-no', (id: string, no: number) => {
+    if (!db.setConversationNo(id, no)) throw new Error(t().badConversationNo)
+    return db.listMeetings()
+  })
+  handle('meetings:send', async (id: string) => {
+    const meeting = db.getMeeting(id)
+    if (!meeting) throw new Error(t().noSuchMeeting)
+    if (!meeting.note || !meeting.client) throw new Error(t().sendNeedsClient)
+    const repo = settings.public().prezensoRepo
+    if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new Error(t().sendNoRepo)
+    const plan = planSend(db, meeting)
+    // No names in the commit message: history is hard to clean when someone asks to be forgotten.
+    await sendToGitHub(repo, plan, `Rozmowa ${id.slice(0, 8)}`, t())
+    const at = new Date().toISOString()
+    for (const { id: sentId, path, payload } of plan.sent) db.markSent(sentId, { path, at, payload })
+    return db.listMeetings()
   })
   handle('segments:list', (id: string) => db.listSegments(id))
   handle('segments:delete', (id: number) => db.deleteSegment(id))

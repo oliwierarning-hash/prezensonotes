@@ -93,6 +93,10 @@ Wszystko, co prywatne, jest przypisane do **użytkownika Windows** i leży poza 
 5. **Kontrola:** aplikacja sprawdza, czy wskazane fragmenty istnieją, czy cytaty i słowa o terminach padły dosłownie oraz czy daty są poprawne. To, co nie przejdzie kontroli, oznacza jako „do weryfikacji” z powodem.
 6. **Wykrywanie spotkań:** aplikacja co kilka sekund sprawdza w Windows, czy Zoom, Teams, Webex lub przeglądarka używa mikrofonu. Wtedy pyta, czy nagrywać. Bez kliknięcia nic nie nagrywa.
 
+## Klienci i wysyłka do Prezenso
+
+W notatce możesz wpisać klienta. Aplikacja numeruje rozmowy z każdą osobą osobno, a numer możesz poprawić. Przycisk **Wyślij do Prezenso** zapisuje notatkę jako JSON i Markdown na gałęzi `notatki` prywatnego repozytorium GitHub. Potrzebujesz [GitHub CLI](https://cli.github.com) po `gh auth login` i repozytorium wpisanego w Ustawieniach. Gałąź `notatki` musi już istnieć. Transkrypcja, nagranie i „Moje notatki” nie są wysyłane, a wysyłka do publicznego repozytorium jest zablokowana.
+
 ## Prywatność
 
 - W repozytorium nie ma kluczy ani danych osobowych. `.gitignore` dodatkowo wyklucza pliki `.env`, bazy danych, `settings.json` i nagrania.

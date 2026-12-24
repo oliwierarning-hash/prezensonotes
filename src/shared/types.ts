@@ -5,6 +5,18 @@ export type Mode = 'spotkanie' | 'mikrofon'
 export type SpokenLang = 'auto' | 'pl' | 'de' | 'en'
 export type NoteLang = 'pl' | 'de' | 'en'
 
+export interface Client {
+  id: string
+  name: string
+  /** Folder name in the repository. Set once, never changed. */
+  slug: string
+  /** Same split as in the CRM: "prospects" before the contract, "clients" after it. */
+  kind: 'prospect' | 'client'
+  email: string
+  /** Id in the Prezenso CRM. Empty until the CRM exists. */
+  crmId: string | null
+}
+
 export interface Meeting {
   id: string
   title: string
@@ -14,6 +26,11 @@ export interface Meeting {
   spokenLang: SpokenLang
   myNotes: string
   note: Note | null
+  client: Client | null
+  /** Which conversation with this client it is. */
+  conversationNo: number | null
+  /** What was last sent to Prezenso. */
+  sent: { path: string; at: string; payload: string } | null
 }
 
 export interface Segment {
@@ -74,6 +91,8 @@ export interface PublicSettings {
   notesModel: string
   /** Address of the Alibaba workspace, needed only for Qwen. */
   qwenUrl: string
+  /** Private GitHub repository for sent notes, "owner/name". */
+  prezensoRepo: string
   micDeviceId: string
   detectMeetings: boolean
   notesEffort: 'low' | 'medium' | 'high'
@@ -126,6 +145,12 @@ export interface Api {
     patch: { title?: string; myNotes?: string; note?: Note; durationMs?: number; spokenLang?: SpokenLang },
   ): Promise<void>
   deleteMeeting(id: string): Promise<boolean>
+  listClients(): Promise<Client[]>
+  /** These return all meetings, because the numbers of other conversations can change too. */
+  setMeetingClient(meetingId: string, name: string): Promise<Meeting[]>
+  setConversationNo(meetingId: string, no: number): Promise<Meeting[]>
+  updateClient(id: string, patch: { kind?: Client['kind']; email?: string }): Promise<Meeting[]>
+  sendToPrezenso(meetingId: string): Promise<Meeting[]>
   listSegments(meetingId: string): Promise<Segment[]>
   deleteSegment(id: number): Promise<void>
   keepSegment(id: number): Promise<void>

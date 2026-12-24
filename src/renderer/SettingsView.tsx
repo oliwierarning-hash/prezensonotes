@@ -233,6 +233,15 @@ export function SettingsView({ recording }: { recording: boolean }) {
         </fieldset>
 
         <fieldset>
+          <legend>{t.prezenso}</legend>
+          <label>
+            {t.prezensoRepo}
+            <input value={settings.prezensoRepo} placeholder="owner/name" onChange={(e) => set({ prezensoRepo: e.target.value })} />
+          </label>
+          <p className="hint">{t.prezensoHint}</p>
+        </fieldset>
+
+        <fieldset>
           <legend>{t.languages}</legend>
           <label>
             {t.defaultSpokenLang}

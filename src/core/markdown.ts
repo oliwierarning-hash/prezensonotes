@@ -1,4 +1,4 @@
-import type { Meeting, Note, Point, Task } from '../shared/types'
+import type { Note, Point, Task } from '../shared/types'
 import { dict, type UiLang } from '../shared/i18n'
 
 export function deadlineLabel(task: Task, lang: UiLang = 'pl'): string {
@@ -8,7 +8,7 @@ export function deadlineLabel(task: Task, lang: UiLang = 'pl'): string {
   return t.noDeadline
 }
 
-export function toMarkdown(meeting: Meeting, note: Note, lang: UiLang = 'pl'): string {
+export function toMarkdown(meeting: { title: string }, note: Note, lang: UiLang = 'pl'): string {
   const t = dict(lang)
   const flag = (p: { pewnosc: string }) => (p.pewnosc === 'do_weryfikacji' ? ` ⚠ ${t.toVerify}` : '')
   const points = (items: Point[]) => items.map((p) => `- ${p.tresc}${flag(p)}`).join('\n')

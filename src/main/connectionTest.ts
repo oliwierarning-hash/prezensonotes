@@ -33,7 +33,7 @@ export async function testNotes(
   if (!apiKey) return { name, ok: false, message: t.noSavedKey }
   const meeting: Meeting = {
     id: 'test', title: 'Rozmowa testowa', createdAt: new Date().toISOString(), mode: 'spotkanie',
-    durationMs: 20000, spokenLang: 'pl', myNotes: '', note: null,
+    durationMs: 20000, spokenLang: 'pl', myNotes: '', note: null, client: null, conversationNo: null, sent: null,
   }
   const line = (id: number, source: 'ja' | 'oni', text: string): Segment =>
     ({ id, source, text, startMs: id * 5000, endMs: id * 5000 + 4000, lowConfidence: false })

@@ -140,10 +140,14 @@ System audio ("Them") ─┘                     (queue, retries)               
 
 The prompts are in [`prompts/`](prompts/). The verification logic is in [`src/core/verify.ts`](src/core/verify.ts).
 
+## Clients and sending notes to GitHub
+
+Enter the client in a note and the app numbers your conversations with each person (you can correct the number). **Send to Prezenso** saves the note as JSON and Markdown on the `notatki` branch of a private GitHub repository. You need [GitHub CLI](https://cli.github.com) after `gh auth login`, the repository entered in Settings, and an existing `notatki` branch. The transcript, the recording and “My notes” are never sent, and public repositories are refused.
+
 ## Privacy and security
 
 - **No keys or personal data are in this repository.** Keys and recordings live only in `%APPDATA%` on each user's PC. [`.gitignore`](.gitignore) also excludes `.env` files, databases, `settings.json` and audio, in case one ends up in the folder.
-- **What leaves your computer:** audio chunks go to the chosen transcription service (Groq by default); the transcript and your typed notes go to the chosen notes service (Gemini by default), only when you click Create note or Test connections. Nothing else is sent anywhere.
+- **What leaves your computer:** audio chunks go to the chosen transcription service (Groq by default); the transcript and your typed notes go to the chosen notes service (Gemini by default), only when you click Create note or Test connections. Finished notes go to your private GitHub repository only when you click **Send to Prezenso**. Nothing else is sent anywhere.
 - **API keys stay in the main process.** The window's code never sees them; it only asks the main process to make the request.
 - **Audio isn't kept.** Each chunk is deleted after its transcription is stored.
 - If you fork this project, never commit a `.env`, a `settings.json` or anything from `%APPDATA%\prezensonotes`.

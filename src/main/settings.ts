@@ -9,7 +9,7 @@ type Stored = Omit<PublicSettings, 'savedKeys'> & Record<KeyName, string>
 
 const DEFAULTS: Stored = {
   uiLang: 'pl', spokenLang: 'pl', noteLang: 'pl', vocabulary: '',
-  sttProvider: 'groq', sttModel: 'whisper-large-v3', notesProvider: 'gemini', notesModel: 'gemini-3.8-flash', qwenUrl: '',
+  sttProvider: 'groq', sttModel: 'whisper-large-v3', notesProvider: 'gemini', notesModel: 'gemini-3.8-flash', qwenUrl: '', prezensoRepo: '',
   micDeviceId: '', detectMeetings: true, notesEffort: 'low',
   groqKey: '', geminiKey: '', deepinfraKey: '', qwenKey: '',
 }
@@ -58,6 +58,7 @@ export class Settings {
     const { groqKey, geminiKey, deepinfraKey, qwenKey, ...rest } = patch
     const keys = { groqKey, geminiKey, deepinfraKey, qwenKey }
     Object.assign(this.data, rest)
+    this.data.prezensoRepo = this.data.prezensoRepo.trim()
     this.repair()
     for (const name of KEY_NAMES) {
       const value = keys[name]

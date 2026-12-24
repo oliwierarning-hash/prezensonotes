@@ -198,7 +198,7 @@ async function run(): Promise<void> {
   if (notes.length && segments.length) {
     const meeting: Meeting = {
       id: 'porownanie', title: 'Rozmowa', createdAt: recording ? new Date().toISOString() : sample.data,
-      mode: 'spotkanie', durationMs: segments.at(-1)!.endMs, spokenLang: 'pl', myNotes: '', note: null,
+      mode: 'spotkanie', durationMs: segments.at(-1)!.endMs, spokenLang: 'pl', myNotes: '', note: null, client: null, conversationNo: null, sent: null,
     }
     const files = {
       systemPrompt: readFileSync(join(root, 'prompts', 'notatki-system.md'), 'utf8'),
